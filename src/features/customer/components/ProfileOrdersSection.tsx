@@ -44,11 +44,11 @@ const ORDER_STATUS_META: Record<string, { label: string; cls: string }> = {
     cls: 'bg-[#F2EFE9] text-[#171614] border-[#D6D1C7]',
   },
   PROCESSING: {
-    label: 'Đang xử lý',
+    label: 'Chờ giao hàng',
     cls: 'bg-[#FAF9F6] text-[#57534E] border-[#D6D1C7]',
   },
   COMPLETED: {
-    label: 'Hoàn tất',
+    label: 'Đã nhận hàng',
     cls: 'bg-[#EEF5F1] text-[#245C42] border-[#C6DDD0]',
   },
   CANCELLED: {

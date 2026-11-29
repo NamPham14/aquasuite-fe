@@ -145,6 +145,24 @@ export function CheckoutResultPage() {
   }
 
   const isPaid = order.paymentStatus === 'PAID'
+  const formatOrderStatusLabel = (status?: string) => {
+    if (status === 'PENDING_CONFIRMATION') return 'Chờ xác nhận'
+    if (status === 'PROCESSING') return 'Chờ giao hàng'
+    if (status === 'COMPLETED') return 'Đã nhận hàng'
+    if (status === 'CANCELLED') return 'Đã hủy'
+    if (status === 'DRAFT') return 'Chờ duyệt công nợ'
+    return status || 'Chờ xác nhận'
+  }
+  const formatChannelLabel = (channel?: string) => {
+    if (channel === 'ONLINE') return 'Trực tuyến'
+    if (channel === 'COUNTER' || channel === 'POS') return 'Tại quầy'
+    if (channel === 'DIRECT_SALES') return 'Dự án'
+    return channel || 'Trực tuyến'
+  }
+  const formatTypeLabel = (type?: string) => {
+    if (type === 'PROJECT') return 'Công trình'
+    return 'Bán lẻ'
+  }
 
   return (
     <div className="max-w-6xl mx-auto space-y-8">
@@ -162,7 +180,7 @@ export function CheckoutResultPage() {
             Đơn hàng {order.orderCode}
           </h1>
           <p className="text-xs text-[#6B6760]">
-            Kênh: {order.orderChannel} &middot; Loại: {order.orderType} &middot; Trạng thái đơn: {order.orderStatus}
+            Kênh: {formatChannelLabel(order.orderChannel)} &middot; Loại: {formatTypeLabel(order.orderType)} &middot; Trạng thái đơn: {formatOrderStatusLabel(order.orderStatus)}
           </p>
         </div>
 
@@ -175,7 +193,7 @@ export function CheckoutResultPage() {
             }`}
           >
             {isPaid ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
-            <span>{isPaid ? 'ĐÃ THANH TOÁN (PAID)' : 'CHỜ THANH TOÁN (UNPAID)'}</span>
+            <span>{isPaid ? 'ĐÃ THANH TOÁN' : 'CHƯA THANH TOÁN'}</span>
           </span>
           <button
             type="button"
@@ -201,9 +219,9 @@ export function CheckoutResultPage() {
         <div className="border border-[#C6DDD0] bg-[#EEF5F1] p-5 flex items-start gap-3.5">
           <CheckCircle2 className="h-5 w-5 text-[#245C42] shrink-0 mt-0.5" />
           <div className="text-xs text-[#1E4734] space-y-1">
-            <p className="font-semibold text-sm">Đặt hàng COD thành công!</p>
+            <p className="font-semibold text-sm">Đặt hàng thanh toán khi nhận hàng thành công!</p>
             <p className="leading-relaxed">
-              Đơn hàng <strong className="font-mono">{order.orderCode}</strong> đang ở trạng thái Chờ xác nhận ({order.orderStatus}). Bạn sẽ thanh toán tiền mặt khi nhận hàng.
+              Đơn hàng <strong className="font-mono">{order.orderCode}</strong> đang ở trạng thái {formatOrderStatusLabel(order.orderStatus)}. Bạn sẽ thanh toán tiền mặt khi nhận hàng.
             </p>
           </div>
         </div>
