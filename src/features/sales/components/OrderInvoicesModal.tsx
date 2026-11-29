@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Calendar,
   CheckCircle2,
+  Edit3,
   FileText,
   Loader2,
   Lock,
@@ -24,8 +25,11 @@ import {
 import { useGetSalesCatalogItemsQuery } from '../api/salesCatalogApi'
 import type { SalesInvoiceResponse } from '../types/salesOrder.types'
 
+export type OrderInvoicesModalMode = 'edit' | 'issue'
+
 interface OrderInvoicesModalProps {
   isOpen: boolean
+  mode: OrderInvoicesModalMode
   onClose: () => void
   orderId: string
   orderCode: string
@@ -72,6 +76,7 @@ function toDatetimeLocalValue(iso?: string | null) {
 
 export function OrderInvoicesModal({
   isOpen,
+  mode,
   onClose,
   orderId,
   orderCode,
@@ -124,6 +129,7 @@ export function OrderInvoicesModal({
     if (!invoices.length) return undefined
     return (
       invoices.find((inv) => inv.invoiceId === selectedInvoiceId) ||
+      invoices.find((inv) => inv.status === 'DRAFT') ||
       activeInvoices[0] ||
       invoices[0]
     )
@@ -176,19 +182,33 @@ export function OrderInvoicesModal({
     effectiveVatRate > 0 ? Math.round((liveTaxBase * effectiveVatRate) / 100) : 0
   const liveTotalAmount = liveTaxBase + liveTaxAmount
 
-  const canEditCurrent =
+  const isEditMode = mode === 'edit'
+  const isIssueMode = mode === 'issue'
+
+  const canEditDraft =
     Boolean(selectedInvoice?.editable) &&
     canManageInvoices &&
     selectedInvoice?.status === 'DRAFT' &&
     !selectedInvoice?.lockedByModificationRequest
 
+  // Chỉ cho phép nhập sửa sản phẩm ở mode 'edit' để tách biệt rõ với luồng xuất hóa đơn.
+  const canEditCurrent = isEditMode && canEditDraft
+
+  const canIssueCurrent =
+    isIssueMode &&
+    canEditDraft &&
+    orderStatus !== 'COMPLETED' &&
+    orderStatus !== 'CANCELLED'
+
   const isProjectOrder = orderType !== 'RETAIL'
   const canCreateNewBatch =
+    isEditMode &&
     isProjectOrder &&
     canManageInvoices &&
     orderStatus !== 'COMPLETED' &&
     orderStatus !== 'CANCELLED' &&
     !selectedInvoice?.lockedByModificationRequest
+  const showBatchTabs = isProjectOrder || invoices.length > 1
 
   const draftInvoices = useMemo(
     () => activeInvoices.filter((inv) => inv.status === 'DRAFT'),
@@ -411,24 +431,34 @@ export function OrderInvoicesModal({
         {/* Modal Header */}
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center">
-              <Receipt className="w-4 h-4" />
+            <div
+              className={`w-8 h-8 rounded-lg flex items-center justify-center ${
+                isEditMode
+                  ? 'bg-sky-100 text-sky-700'
+                  : 'bg-emerald-100 text-emerald-700'
+              }`}
+            >
+              {isEditMode ? <Edit3 className="w-4 h-4" /> : <Receipt className="w-4 h-4" />}
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-bold text-slate-900">
-                  {selectedInvoice?.status === 'ISSUED'
-                    ? `Hóa đơn bán hàng — Đơn ${orderCode}`
-                    : `Cập nhật sản phẩm & Xuất hóa đơn — Đơn ${orderCode}`}
+                  {isEditMode
+                    ? `Chỉnh sửa sản phẩm — Đơn ${orderCode}`
+                    : selectedInvoice?.status === 'ISSUED'
+                      ? `Hóa đơn bán hàng — Đơn ${orderCode}`
+                      : `Xuất hóa đơn bán hàng — Đơn ${orderCode}`}
                 </h2>
                 <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-200 text-slate-700">
                   {orderType === 'RETAIL' ? 'Đơn bán lẻ' : 'Đơn công trình'}
                 </span>
               </div>
               <p className="text-[11px] text-slate-500">
-                {selectedInvoice?.status === 'ISSUED'
-                  ? 'Hóa đơn bán hàng chính thức đã phát hành. Bộ phận kho sử dụng chứng từ này để lập phiếu xuất kho.'
-                  : 'Điều chỉnh danh sách sản phẩm, số lượng, chiết khấu của đơn hàng (tự động đồng bộ tồn kho giữ chỗ) trước khi Chốt & Xuất hóa đơn chính thức.'}
+                {isEditMode
+                  ? 'Điều chỉnh danh sách sản phẩm, số lượng và chiết khấu (tự động đồng bộ tồn giữ chỗ và tổng tiền đơn hàng).'
+                  : selectedInvoice?.status === 'ISSUED'
+                    ? 'Hóa đơn bán hàng chính thức đã phát hành. Bộ phận kho sử dụng chứng từ này để lập phiếu xuất kho.'
+                    : 'Kiểm tra kỹ thông tin chứng từ và danh sách sản phẩm trước khi chốt xuất hóa đơn chính thức.'}
               </p>
             </div>
           </div>
@@ -441,57 +471,59 @@ export function OrderInvoicesModal({
           </button>
         </div>
 
-        {/* Batch Tabs */}
-        <div className="px-5 py-2.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {invoices.map((inv) => {
-              const isSelected = selectedInvoice?.invoiceId === inv.invoiceId && !isCreateBatchOpen
-              const statusColor =
-                inv.status === 'ISSUED'
-                  ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
-                  : inv.status === 'CANCELLED'
-                  ? 'bg-rose-100 text-rose-700 border-rose-200'
-                  : 'bg-sky-100 text-sky-800 border-sky-200'
-              const statusLabel =
-                inv.status === 'ISSUED'
-                  ? 'Đã xuất HĐ'
-                  : inv.status === 'CANCELLED'
-                  ? 'Đã hủy'
-                  : 'Đang cập nhật SP'
-              return (
-                <button
-                  key={inv.invoiceId}
-                  type="button"
-                  onClick={() => {
-                    setIsCreateBatchOpen(false)
-                    setSelectedInvoiceId(inv.invoiceId)
-                  }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border font-medium transition ${
-                    isSelected
-                      ? 'border-sky-600 bg-sky-50 text-sky-900 shadow-2xs'
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <span>{inv.batchName || `Đợt ${inv.batchNo}`}</span>
-                  <span className={`px-1.5 py-0.2 rounded text-[10px] font-semibold border ${statusColor}`}>
-                    {statusLabel}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+        {/* Batch Tabs (chỉ hiển thị cho đơn công trình hoặc khi có nhiều đợt) */}
+        {(showBatchTabs || canCreateNewBatch) && (
+          <div className="px-5 py-2.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {invoices.map((inv) => {
+                const isSelected = selectedInvoice?.invoiceId === inv.invoiceId && !isCreateBatchOpen
+                const statusColor =
+                  inv.status === 'ISSUED'
+                    ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                    : inv.status === 'CANCELLED'
+                      ? 'bg-rose-100 text-rose-700 border-rose-200'
+                      : 'bg-sky-100 text-sky-800 border-sky-200'
+                const statusLabel =
+                  inv.status === 'ISSUED'
+                    ? 'Đã xuất HĐ'
+                    : inv.status === 'CANCELLED'
+                      ? 'Đã hủy'
+                      : 'Chờ xuất HĐ'
+                return (
+                  <button
+                    key={inv.invoiceId}
+                    type="button"
+                    onClick={() => {
+                      setIsCreateBatchOpen(false)
+                      setSelectedInvoiceId(inv.invoiceId)
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border font-medium transition ${
+                      isSelected
+                        ? 'border-sky-600 bg-sky-50 text-sky-900 shadow-2xs'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>{inv.batchName || `Đợt ${inv.batchNo}`}</span>
+                    <span className={`px-1.5 py-0.2 rounded text-[10px] font-semibold border ${statusColor}`}>
+                      {statusLabel}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
 
-          {canCreateNewBatch && !isCreateBatchOpen && (
-            <button
-              type="button"
-              onClick={openCreateBatchForm}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-sky-600 text-white font-semibold hover:bg-sky-700 transition"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Thêm đợt giao / sản phẩm</span>
-            </button>
-          )}
-        </div>
+            {canCreateNewBatch && !isCreateBatchOpen && (
+              <button
+                type="button"
+                onClick={openCreateBatchForm}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-sky-600 text-white font-semibold hover:bg-sky-700 transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Thêm đợt giao / sản phẩm</span>
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50/40">
@@ -700,30 +732,53 @@ export function OrderInvoicesModal({
                 </div>
               )}
 
+              {/* Alert Banner: DRAFT review in Issue Mode */}
+              {isIssueMode &&
+                selectedInvoice.status === 'DRAFT' &&
+                !selectedInvoice.lockedByModificationRequest && (
+                  <div className="flex items-start gap-2.5 p-3 rounded-lg bg-sky-50 border border-sky-200 text-sky-900">
+                    <Receipt className="w-4 h-4 shrink-0 mt-0.5 text-sky-600" />
+                    <div>
+                      <div className="font-bold">Hóa đơn nháp chờ phát hành</div>
+                      <div className="text-[11px] mt-0.5">
+                        Kiểm tra danh sách sản phẩm và số tiền bên dưới trước khi bấm <strong>Xuất hóa đơn</strong>. Sau khi phát hành, hóa đơn sẽ được khóa để kho xuất hàng.
+                      </div>
+                    </div>
+                  </div>
+                )}
+
               {/* Metadata Grid */}
-              <div className="bg-white border border-slate-200 rounded-lg p-4 grid grid-cols-1 md:grid-cols-4 gap-3">
-                <div>
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Mã chứng từ / Hóa đơn</div>
-                  <div className="font-mono font-bold text-slate-900 mt-0.5">{selectedInvoice.invoiceCode}</div>
-                </div>
-                <div>
-                  <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
-                    Tên đợt giao / Chứng từ
-                  </label>
-                  {canEditCurrent ? (
-                    <input
-                      type="text"
-                      value={batchName}
-                      onChange={(e) => {
-                        setBatchName(e.target.value)
-                        setIsDirty(true)
-                      }}
-                      className="mt-0.5 w-full px-2 py-1 border border-slate-300 rounded text-slate-900 font-medium focus:outline-none focus:border-sky-500"
-                    />
-                  ) : (
-                    <div className="font-semibold text-slate-800 mt-0.5">{selectedInvoice.batchName || `Đợt ${selectedInvoice.batchNo}`}</div>
-                  )}
-                </div>
+              <div
+                className={`bg-white border border-slate-200 rounded-lg p-4 grid grid-cols-1 ${
+                  isEditMode && !isProjectOrder ? 'md:grid-cols-2' : 'md:grid-cols-4'
+                } gap-3`}
+              >
+                {!(isEditMode && !isProjectOrder) && (
+                  <>
+                    <div>
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Mã chứng từ / Hóa đơn</div>
+                      <div className="font-mono font-bold text-slate-900 mt-0.5 break-all">{selectedInvoice.invoiceCode}</div>
+                    </div>
+                    <div>
+                      <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                        Tên đợt giao / Chứng từ
+                      </label>
+                      {canEditCurrent ? (
+                        <input
+                          type="text"
+                          value={batchName}
+                          onChange={(e) => {
+                            setBatchName(e.target.value)
+                            setIsDirty(true)
+                          }}
+                          className="mt-0.5 w-full px-2 py-1 border border-slate-300 rounded text-slate-900 font-medium focus:outline-none focus:border-sky-500"
+                        />
+                      ) : (
+                        <div className="font-semibold text-slate-800 mt-0.5">{selectedInvoice.batchName || `Đợt ${selectedInvoice.batchNo}`}</div>
+                      )}
+                    </div>
+                  </>
+                )}
                 <div>
                   <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1">
                     <Calendar className="w-3 h-3" /> Lịch giao dự kiến
@@ -881,9 +936,13 @@ export function OrderInvoicesModal({
                       <span>
                         Khi bấm <strong>Lưu cập nhật sản phẩm</strong>, tồn kho giữ chỗ (available/reserved) và tổng tiền của đơn hàng sẽ được đồng bộ tự động.
                       </span>
+                    ) : isIssueMode && selectedInvoice.status === 'DRAFT' ? (
+                      <span>
+                        Chế độ xem &amp; xuất hóa đơn. Nếu cần thêm/bớt sản phẩm, vui lòng đóng và bấm nút <strong>Chỉnh sửa sản phẩm</strong>.
+                      </span>
                     ) : (
                       <span>
-                        Trạng thái hiện tại: <strong>{selectedInvoice.status === 'ISSUED' ? 'Đã xuất hóa đơn' : selectedInvoice.status === 'CANCELLED' ? 'Đã hủy' : 'Đang cập nhật sản phẩm'}</strong> (khóa chỉnh sửa).
+                        Trạng thái hiện tại: <strong>{selectedInvoice.status === 'ISSUED' ? 'Đã xuất hóa đơn' : selectedInvoice.status === 'CANCELLED' ? 'Đã hủy' : 'Chờ xuất hóa đơn'}</strong> (khóa chỉnh sửa).
                       </span>
                     )}
                   </div>
@@ -926,12 +985,12 @@ export function OrderInvoicesModal({
               </div>
 
               {/* Inline Confirm Bars */}
-              {confirmIssueOpen && (
+              {isIssueMode && confirmIssueOpen && (
                 <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-300 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-amber-900">
                     <Lock className="w-4 h-4 text-amber-700 shrink-0" />
                     <span>
-                      Xác nhận <strong>Chốt sản phẩm &amp; Xuất hóa đơn</strong>{' '}
+                      Xác nhận <strong>Xuất hóa đơn</strong>{' '}
                       <strong>{selectedInvoice.invoiceCode}</strong>? Sau khi xuất hóa đơn, danh sách sản phẩm sẽ được khóa để kho xuất hàng.
                     </span>
                   </div>
@@ -956,7 +1015,7 @@ export function OrderInvoicesModal({
                 </div>
               )}
 
-              {confirmCancelBatchOpen && (
+              {isEditMode && confirmCancelBatchOpen && (
                 <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-300 flex flex-wrap items-center justify-between gap-3">
                   <div className="text-rose-900">
                     Xác nhận hủy đợt hàng <strong>{selectedInvoice.batchName || selectedInvoice.invoiceCode}</strong>? Hàng hóa sẽ trả lại tồn kho giữ chỗ và trừ khỏi tổng đơn.
@@ -990,7 +1049,7 @@ export function OrderInvoicesModal({
           <div className="px-5 py-3 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
             <div className="text-[11px] text-slate-500 flex items-center gap-2">
               {isFetching && <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600" />}
-              {isDirty && (
+              {isEditMode && isDirty && (
                 <span className="text-amber-700 font-semibold">• Có thay đổi sản phẩm chưa lưu</span>
               )}
             </div>
@@ -1015,14 +1074,14 @@ export function OrderInvoicesModal({
                   type="button"
                   onClick={handleSaveDraft}
                   disabled={isUpdating || isIssuing || !isDirty}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md border border-sky-600 text-sky-700 bg-sky-50 hover:bg-sky-100 font-semibold disabled:opacity-50 transition"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-sky-600 text-white hover:bg-sky-700 font-semibold shadow-2xs disabled:opacity-50 transition"
                 >
                   {isUpdating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                   <span>Lưu cập nhật sản phẩm</span>
                 </button>
               )}
 
-              {canEditCurrent && !confirmIssueOpen && (
+              {canIssueCurrent && !confirmIssueOpen && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1033,7 +1092,7 @@ export function OrderInvoicesModal({
                   className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-emerald-600 text-white hover:bg-emerald-700 font-semibold shadow-2xs disabled:opacity-50 transition"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Chốt &amp; Xuất hóa đơn</span>
+                  <span>Xuất hóa đơn</span>
                 </button>
               )}
 

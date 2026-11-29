@@ -31,7 +31,10 @@ import {
 import { OrderStatusBadge } from '../../features/sales/components/OrderStatusBadge'
 import { PaymentStatusBadge } from '../../features/sales/components/PaymentStatusBadge'
 import { EditOrderFulfillmentModal } from '../../features/sales/components/EditOrderFulfillmentModal'
-import { OrderInvoicesModal } from '../../features/sales/components/OrderInvoicesModal'
+import {
+  OrderInvoicesModal,
+  type OrderInvoicesModalMode,
+} from '../../features/sales/components/OrderInvoicesModal'
 import { OrderCodPanel, OrderPaymentPanel } from '../../features/finance'
 import { useAuth } from '../../features/iam/hooks/useAuth'
 import { ManagementPageShell } from '../../shared/ui/ManagementPage'
@@ -47,7 +50,7 @@ export function OrderDetailPage() {
   const canRecordPayment = (user?.roles ?? []).some((r) => r === 'SALES_STAFF' || r === 'SHOP_OWNER')
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
-  const [isInvoicesModalOpen, setIsInvoicesModalOpen] = useState(false)
+  const [invoiceModalMode, setInvoiceModalMode] = useState<OrderInvoicesModalMode | null>(null)
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false)
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false)
   const [isCompleteModalOpen, setIsCompleteModalOpen] = useState(false)
@@ -203,6 +206,9 @@ export function OrderDetailPage() {
   const isOnline = order.orderChannel === 'ONLINE'
   const isPendingConfirmation = order.orderStatus === 'PENDING_CONFIRMATION'
   const isProcessing = order.orderStatus === 'PROCESSING'
+  const hasEditableDraft = (order.draftInvoiceCount ?? 0) > 0
+  const canEditOrderItems = canRecordPayment && isProcessing && (isProject || hasEditableDraft)
+  const canIssueInvoiceAction = canRecordPayment && isProcessing && hasEditableDraft
   const isPaid = order.paymentStatus === 'PAID'
   const isPayosMethod =
     order.paymentMethod === 'BANK_TRANSFER' && (isOnline || Boolean(order.payosPayment))
@@ -299,20 +305,42 @@ export function OrderDetailPage() {
             </>
           )}
 
-          {/* Action: Cập nhật sản phẩm & Xuất Hóa đơn - Hiển thị sau khi đơn đã được xác nhận */}
+          {/* Action tách riêng: (1) Chỉnh sửa sản phẩm và (2) Xuất / Xem hóa đơn bán hàng */}
+          {canEditOrderItems && (
+            <button
+              type="button"
+              onClick={() => setInvoiceModalMode('edit')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100 font-semibold transition cursor-pointer"
+              title="Thêm, bớt hoặc điều chỉnh số lượng và chiết khấu sản phẩm trong đơn"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              <span>Chỉnh sửa sản phẩm</span>
+            </button>
+          )}
+
           {!isPendingConfirmation && (
             <button
               type="button"
-              onClick={() => setIsInvoicesModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold transition"
-              title="Cập nhật danh sách sản phẩm trong đơn hoặc Chốt & Xuất hóa đơn bán hàng"
+              onClick={() => setInvoiceModalMode('issue')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border font-semibold transition cursor-pointer ${
+                canIssueInvoiceAction
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  : 'border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+              }`}
+              title={
+                canIssueInvoiceAction
+                  ? 'Kiểm tra chứng từ và chốt xuất hóa đơn bán hàng'
+                  : 'Xem thông tin hóa đơn bán hàng đã phát hành'
+              }
             >
               <Receipt className="w-3.5 h-3.5" />
-              <span>
-                {(order.issuedInvoiceCount ?? 0) === 0 ? 'Cập nhật SP & Xuất HĐ' : 'Hóa đơn bán hàng'}
-              </span>
+              <span>{canIssueInvoiceAction ? 'Xuất hóa đơn' : 'Hóa đơn bán hàng'}</span>
               {(order.totalInvoiceCount ?? 0) > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
+                <span
+                  className={`ml-0.5 px-1.5 py-0.2 rounded-full text-white text-[10px] font-bold ${
+                    canIssueInvoiceAction ? 'bg-emerald-600' : 'bg-indigo-600'
+                  }`}
+                >
                   {order.issuedInvoiceCount ?? 0}/{order.totalInvoiceCount}
                 </span>
               )}
@@ -609,15 +637,23 @@ export function OrderDetailPage() {
           <h4 className="font-semibold text-slate-900 uppercase text-[11px] tracking-wider">
             Chi tiết mặt hàng ({displayItems.length})
           </h4>
-          {isProcessing && canRecordPayment && (
+          {canEditOrderItems ? (
             <button
               type="button"
-              onClick={() => setIsInvoicesModalOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-sky-300 bg-white text-sky-700 hover:bg-sky-50 text-[11px] font-semibold transition"
+              onClick={() => setInvoiceModalMode('edit')}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-sky-300 bg-white text-sky-700 hover:bg-sky-50 text-[11px] font-semibold transition cursor-pointer"
             >
               <Edit3 className="w-3 h-3" />
-              <span>Cập nhật sản phẩm</span>
+              <span>Chỉnh sửa sản phẩm</span>
             </button>
+          ) : (
+            !isPendingConfirmation &&
+            !isProject &&
+            (order.issuedInvoiceCount ?? 0) > 0 && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 text-[11px] font-medium">
+                Đã xuất hóa đơn · Khóa sửa SP
+              </span>
+            )
           )}
         </div>
 
@@ -735,17 +771,21 @@ export function OrderDetailPage() {
         isProject={isProject}
       />
 
-      {/* Modal Hóa đơn bán hàng (DRAFT chỉnh sửa được -> ISSUED chốt khóa để xuất kho) */}
-      <OrderInvoicesModal
-        isOpen={isInvoicesModalOpen}
-        onClose={() => setIsInvoicesModalOpen(false)}
-        orderId={order.orderId}
-        orderCode={order.orderCode}
-        orderType={order.orderType}
-        orderStatus={order.orderStatus}
-        vatRate={order.vatRate}
-        canManageInvoices={canRecordPayment}
-      />
+      {/* Modal tách riêng 2 chế độ: Chỉnh sửa sản phẩm ('edit') và Xuất / Xem hóa đơn ('issue') */}
+      {invoiceModalMode && (
+        <OrderInvoicesModal
+          key={`${order.orderId}-${invoiceModalMode}`}
+          isOpen
+          mode={invoiceModalMode}
+          onClose={() => setInvoiceModalMode(null)}
+          orderId={order.orderId}
+          orderCode={order.orderCode}
+          orderType={order.orderType}
+          orderStatus={order.orderStatus}
+          vatRate={order.vatRate}
+          canManageInvoices={canRecordPayment}
+        />
+      )}
 
       {/* UC-22: Modal Xác nhận Đơn hàng Online & Giữ tồn kho */}
       {isConfirmModalOpen && (
