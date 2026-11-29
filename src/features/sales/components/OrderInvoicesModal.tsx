@@ -269,11 +269,11 @@ export function OrderInvoicesModal({
         orderId,
         body: buildUpdatePayload(),
       }).unwrap()
-      toast.success('Đã lưu hóa đơn nháp và cập nhật đơn hàng thành công!')
+      toast.success('Đã cập nhật danh sách sản phẩm và đồng bộ tồn kho giữ chỗ thành công!')
       setIsDirty(false)
       return true
     } catch (err: any) {
-      toast.error(err?.data?.message || 'Không thể cập nhật hóa đơn nháp.')
+      toast.error(err?.data?.message || 'Không thể cập nhật danh sách sản phẩm.')
       return false
     }
   }
@@ -290,7 +290,7 @@ export function OrderInvoicesModal({
         orderId,
       }).unwrap()
       toast.success(
-        `Đã chốt & phát hành hóa đơn ${selectedInvoice.invoiceCode}. Bộ phận kho có thể lập phiếu xuất kho.`
+        `Đã chốt sản phẩm & xuất hóa đơn ${selectedInvoice.invoiceCode}. Bộ phận kho có thể lập phiếu xuất kho.`
       )
       setConfirmIssueOpen(false)
     } catch (err: any) {
@@ -305,11 +305,11 @@ export function OrderInvoicesModal({
         invoiceId: selectedInvoice.invoiceId,
         orderId,
       }).unwrap()
-      toast.success('Đã hủy hóa đơn nháp của đợt này.')
+      toast.success('Đã hủy đợt hàng này và hoàn trả tồn kho giữ chỗ.')
       setConfirmCancelBatchOpen(false)
       setSelectedInvoiceId('')
     } catch (err: any) {
-      toast.error(err?.data?.message || 'Không thể hủy đợt hóa đơn nháp.')
+      toast.error(err?.data?.message || 'Không thể hủy đợt hàng.')
     }
   }
 
@@ -395,11 +395,11 @@ export function OrderInvoicesModal({
           })),
         },
       }).unwrap()
-      toast.success(`Đã tạo hóa đơn nháp ${created.batchName || created.invoiceCode}!`)
+      toast.success(`Đã tạo đợt giao hàng ${created.batchName || created.invoiceCode}!`)
       setIsCreateBatchOpen(false)
       setSelectedInvoiceId(created.invoiceId)
     } catch (err: any) {
-      toast.error(err?.data?.message || 'Không thể tạo đợt hóa đơn mới.')
+      toast.error(err?.data?.message || 'Không thể tạo đợt giao hàng mới.')
     }
   }
 
@@ -417,16 +417,18 @@ export function OrderInvoicesModal({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm font-bold text-slate-900">
-                  Hóa đơn bán hàng — Đơn {orderCode}
+                  {selectedInvoice?.status === 'ISSUED'
+                    ? `Hóa đơn bán hàng — Đơn ${orderCode}`
+                    : `Cập nhật sản phẩm & Xuất hóa đơn — Đơn ${orderCode}`}
                 </h2>
                 <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-200 text-slate-700">
-                  {orderType === 'RETAIL' ? 'Hóa đơn cửa hàng (STORE)' : 'Hóa đơn công trình (PROJECT)'}
+                  {orderType === 'RETAIL' ? 'Đơn bán lẻ' : 'Đơn công trình'}
                 </span>
               </div>
               <p className="text-[11px] text-slate-500">
-                {orderType === 'RETAIL'
-                  ? 'Hóa đơn khởi tạo ở trạng thái Nháp (DRAFT) để điều chỉnh nếu cần trước khi Chốt & Phát hành (ISSUED).'
-                  : 'Quản lý các đợt hóa đơn của đơn công trình. Chỉ hóa đơn Đã phát hành (ISSUED) mới đủ điều kiện lập phiếu xuất kho.'}
+                {selectedInvoice?.status === 'ISSUED'
+                  ? 'Hóa đơn bán hàng chính thức đã phát hành. Bộ phận kho sử dụng chứng từ này để lập phiếu xuất kho.'
+                  : 'Điều chỉnh danh sách sản phẩm, số lượng, chiết khấu của đơn hàng (tự động đồng bộ tồn kho giữ chỗ) trước khi Chốt & Xuất hóa đơn chính thức.'}
               </p>
             </div>
           </div>
@@ -449,13 +451,13 @@ export function OrderInvoicesModal({
                   ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
                   : inv.status === 'CANCELLED'
                   ? 'bg-rose-100 text-rose-700 border-rose-200'
-                  : 'bg-amber-100 text-amber-800 border-amber-200'
+                  : 'bg-sky-100 text-sky-800 border-sky-200'
               const statusLabel =
                 inv.status === 'ISSUED'
-                  ? 'Đã phát hành'
+                  ? 'Đã xuất HĐ'
                   : inv.status === 'CANCELLED'
                   ? 'Đã hủy'
-                  : 'Nháp'
+                  : 'Đang cập nhật SP'
               return (
                 <button
                   key={inv.invoiceId}
@@ -486,7 +488,7 @@ export function OrderInvoicesModal({
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-sky-600 text-white font-semibold hover:bg-sky-700 transition"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Thêm đợt hóa đơn</span>
+              <span>Thêm đợt giao / sản phẩm</span>
             </button>
           )}
         </div>
@@ -496,19 +498,19 @@ export function OrderInvoicesModal({
           {isLoading ? (
             <div className="py-12 flex flex-col items-center justify-center text-slate-500 gap-2">
               <Loader2 className="w-6 h-6 animate-spin text-sky-600" />
-              <span>Đang tải danh sách hóa đơn...</span>
+              <span>Đang tải danh sách sản phẩm & hóa đơn...</span>
             </div>
           ) : isCreateBatchOpen ? (
-            /* Sub-form Tạo đợt hóa đơn mới */
+            /* Sub-form Tạo đợt giao mới */
             <div className="bg-white border border-sky-200 rounded-lg p-4 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <h3 className="text-sm font-bold text-slate-900">Tạo hóa đơn Nháp (DRAFT) cho đợt giao mới</h3>
+                <h3 className="text-sm font-bold text-slate-900">Tạo đợt giao hàng & cập nhật sản phẩm mới</h3>
                 <button
                   type="button"
                   onClick={() => setIsCreateBatchOpen(false)}
                   className="text-slate-500 hover:text-slate-800 font-medium"
                 >
-                  Quay lại hóa đơn hiện tại
+                  Quay lại đợt hiện tại
                 </button>
               </div>
 
@@ -562,7 +564,7 @@ export function OrderInvoicesModal({
                   >
                     <option value="">
                       {splitSourceInvoice
-                        ? '-- Chọn sản phẩm từ hóa đơn nháp nguồn để tách sang đợt mới --'
+                        ? '-- Chọn sản phẩm từ đợt hiện tại để tách sang đợt mới --'
                         : '-- Chọn sản phẩm từ Danh mục để bổ sung vào đơn --'}
                     </option>
                     {splitSourceInvoice
@@ -661,13 +663,13 @@ export function OrderInvoicesModal({
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-sky-600 text-white font-semibold hover:bg-sky-700 disabled:opacity-60"
                 >
                   {isCreatingBatch ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-                  <span>Tạo hóa đơn nháp</span>
+                  <span>Lưu đợt mới</span>
                 </button>
               </div>
             </div>
           ) : !selectedInvoice ? (
             <div className="py-12 text-center text-slate-500 bg-white rounded-lg border border-slate-200">
-              Đơn hàng này chưa có hóa đơn nào được khởi tạo.
+              Đơn hàng này chưa có dữ liệu sản phẩm / hóa đơn.
             </div>
           ) : (
             <>
@@ -678,7 +680,7 @@ export function OrderInvoicesModal({
                   <div>
                     <div className="font-bold">Đơn hàng đang bị khóa bởi Yêu cầu điều chỉnh / hủy đơn</div>
                     <div className="text-[11px] mt-0.5">
-                      Hiện có yêu cầu sửa/hủy đơn đang chờ duyệt. Hóa đơn tạm thời bị khóa chỉnh sửa và phát hành cho đến khi yêu cầu điều chỉnh / hủy đơn được xử lý xong.
+                      Hiện có yêu cầu sửa/hủy đơn đang chờ duyệt. Chức năng cập nhật sản phẩm và xuất hóa đơn tạm thời bị khóa cho đến khi yêu cầu được xử lý xong.
                     </div>
                   </div>
                 </div>
@@ -689,9 +691,9 @@ export function OrderInvoicesModal({
                 <div className="flex items-start gap-2.5 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
                   <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
                   <div>
-                    <div className="font-bold">Hóa đơn đã Chốt &amp; Phát hành (ISSUED)</div>
+                    <div className="font-bold">Đã Chốt đơn &amp; Xuất hóa đơn bán hàng</div>
                     <div className="text-[11px] mt-0.5">
-                      Số liệu hóa đơn đã được khóa vĩnh viễn vào lúc {formatDateTime(selectedInvoice.issuedAt)}
+                      Danh sách sản phẩm và số liệu hóa đơn đã được chốt vào lúc {formatDateTime(selectedInvoice.issuedAt)}
                       {selectedInvoice.dueDate ? ` · Hạn thanh toán: ${selectedInvoice.dueDate}` : ''}. Bộ phận kho có thể dùng hóa đơn này để lập phiếu xuất kho.
                     </div>
                   </div>
@@ -701,12 +703,12 @@ export function OrderInvoicesModal({
               {/* Metadata Grid */}
               <div className="bg-white border border-slate-200 rounded-lg p-4 grid grid-cols-1 md:grid-cols-4 gap-3">
                 <div>
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Mã hóa đơn</div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Mã chứng từ / Hóa đơn</div>
                   <div className="font-mono font-bold text-slate-900 mt-0.5">{selectedInvoice.invoiceCode}</div>
                 </div>
                 <div>
                   <label className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
-                    Tên đợt / Hóa đơn
+                    Tên đợt giao / Chứng từ
                   </label>
                   {canEditCurrent ? (
                     <input
@@ -752,7 +754,7 @@ export function OrderInvoicesModal({
                         setNote(e.target.value)
                         setIsDirty(true)
                       }}
-                      placeholder="Ghi chú hóa đơn..."
+                      placeholder="Ghi chú đơn hàng / hóa đơn..."
                       className="mt-0.5 w-full px-2 py-1 border border-slate-300 rounded text-slate-800 focus:outline-none focus:border-sky-500"
                     />
                   ) : (
@@ -761,10 +763,10 @@ export function OrderInvoicesModal({
                 </div>
               </div>
 
-              {/* Add SKU bar when DRAFT editable */}
+              {/* Add SKU bar when editable */}
               {canEditCurrent && (
                 <div className="bg-white border border-slate-200 rounded-lg p-3 flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-slate-700">Thêm mặt hàng vào hóa đơn Nháp:</span>
+                  <span className="font-semibold text-slate-700">Thêm sản phẩm vào đơn hàng:</span>
                   <select
                     value={selectedAddVariantId}
                     onChange={(e) => setSelectedAddVariantId(e.target.value)}
@@ -877,11 +879,11 @@ export function OrderInvoicesModal({
                   <div className="text-[11px] text-slate-500 max-w-md">
                     {canEditCurrent ? (
                       <span>
-                        Khi bấm <strong>Lưu thay đổi</strong>, tồn kho giữ chỗ (available/reserved) và tổng tiền của đơn hàng sẽ được đồng bộ tự động.
+                        Khi bấm <strong>Lưu cập nhật sản phẩm</strong>, tồn kho giữ chỗ (available/reserved) và tổng tiền của đơn hàng sẽ được đồng bộ tự động.
                       </span>
                     ) : (
                       <span>
-                        Trạng thái hiện tại: <strong>{selectedInvoice.status}</strong> (khóa chỉnh sửa).
+                        Trạng thái hiện tại: <strong>{selectedInvoice.status === 'ISSUED' ? 'Đã xuất hóa đơn' : selectedInvoice.status === 'CANCELLED' ? 'Đã hủy' : 'Đang cập nhật sản phẩm'}</strong> (khóa chỉnh sửa).
                       </span>
                     )}
                   </div>
@@ -929,9 +931,8 @@ export function OrderInvoicesModal({
                   <div className="flex items-center gap-2 text-amber-900">
                     <Lock className="w-4 h-4 text-amber-700 shrink-0" />
                     <span>
-                      Xác nhận <strong>Chốt &amp; Phát hành</strong> hóa đơn{' '}
-                      <strong>{selectedInvoice.invoiceCode}</strong>? Sau khi chuyển sang{' '}
-                      <strong>ISSUED</strong>, hóa đơn sẽ khóa chỉnh sửa để kho xuất hàng.
+                      Xác nhận <strong>Chốt sản phẩm &amp; Xuất hóa đơn</strong>{' '}
+                      <strong>{selectedInvoice.invoiceCode}</strong>? Sau khi xuất hóa đơn, danh sách sản phẩm sẽ được khóa để kho xuất hàng.
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -949,7 +950,7 @@ export function OrderInvoicesModal({
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-emerald-600 text-white font-semibold hover:bg-emerald-700 disabled:opacity-60"
                     >
                       {(isIssuing || isUpdating) && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                      <span>Xác nhận phát hành</span>
+                      <span>Xác nhận xuất hóa đơn</span>
                     </button>
                   </div>
                 </div>
@@ -958,7 +959,7 @@ export function OrderInvoicesModal({
               {confirmCancelBatchOpen && (
                 <div className="p-3.5 rounded-lg bg-rose-50 border border-rose-300 flex flex-wrap items-center justify-between gap-3">
                   <div className="text-rose-900">
-                    Xác nhận hủy bỏ hóa đơn nháp <strong>{selectedInvoice.batchName || selectedInvoice.invoiceCode}</strong>? Hàng hóa sẽ trả lại tồn kho giữ chỗ và trừ khỏi tổng đơn.
+                    Xác nhận hủy đợt hàng <strong>{selectedInvoice.batchName || selectedInvoice.invoiceCode}</strong>? Hàng hóa sẽ trả lại tồn kho giữ chỗ và trừ khỏi tổng đơn.
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -990,7 +991,7 @@ export function OrderInvoicesModal({
             <div className="text-[11px] text-slate-500 flex items-center gap-2">
               {isFetching && <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600" />}
               {isDirty && (
-                <span className="text-amber-700 font-semibold">• Có thay đổi chưa lưu trên hóa đơn Nháp</span>
+                <span className="text-amber-700 font-semibold">• Có thay đổi sản phẩm chưa lưu</span>
               )}
             </div>
 
@@ -1005,7 +1006,7 @@ export function OrderInvoicesModal({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 font-semibold transition"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span>Hủy đợt nháp</span>
+                  <span>Hủy đợt hàng</span>
                 </button>
               )}
 
@@ -1017,7 +1018,7 @@ export function OrderInvoicesModal({
                   className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md border border-sky-600 text-sky-700 bg-sky-50 hover:bg-sky-100 font-semibold disabled:opacity-50 transition"
                 >
                   {isUpdating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                  <span>Lưu thay đổi</span>
+                  <span>Lưu cập nhật sản phẩm</span>
                 </button>
               )}
 
@@ -1032,7 +1033,7 @@ export function OrderInvoicesModal({
                   className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-md bg-emerald-600 text-white hover:bg-emerald-700 font-semibold shadow-2xs disabled:opacity-50 transition"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Chốt &amp; Phát hành</span>
+                  <span>Chốt &amp; Xuất hóa đơn</span>
                 </button>
               )}
 

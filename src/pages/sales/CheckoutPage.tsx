@@ -438,7 +438,7 @@ export function CheckoutPage() {
             </div>
 
             <p className="text-[11px] text-[#78736A] pt-1">
-              Lưu ý: Đơn hàng đặt trực tuyến khởi tạo ở trạng thái Chờ xác nhận (PENDING_CONFIRMATION) và không áp dụng công nợ (CREDIT).
+              Lưu ý: Đơn đặt hàng trực tuyến sẽ bắt đầu ở trạng thái Chờ xác nhận và không áp dụng hình thức mua công nợ.
             </p>
           </section>
         </div>

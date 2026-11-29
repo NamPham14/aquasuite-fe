@@ -87,9 +87,9 @@ export function OrderFilterBar({
               className={filterControlClass}
             >
               <option value="">Tất cả kênh bán</option>
-              <option value="ONLINE">Đơn Online (ONLINE)</option>
-              <option value="COUNTER">Tại quầy (COUNTER)</option>
-              <option value="DIRECT_SALES">Dự án (DIRECT_SALES)</option>
+              <option value="ONLINE">Đơn trực tuyến</option>
+              <option value="COUNTER">Tại quầy</option>
+              <option value="DIRECT_SALES">Bán hàng dự án</option>
             </select>
           </div>
 
@@ -101,8 +101,8 @@ export function OrderFilterBar({
               className={filterControlClass}
             >
               <option value="">Tất cả loại đơn</option>
-              <option value="RETAIL">Bán lẻ (RETAIL)</option>
-              <option value="PROJECT">Công trình (PROJECT)</option>
+              <option value="RETAIL">Bán lẻ</option>
+              <option value="PROJECT">Công trình</option>
             </select>
           </div>
 
@@ -114,10 +114,9 @@ export function OrderFilterBar({
               className={filterControlClass}
             >
               <option value="">Tất cả trạng thái</option>
-              <option value="PENDING_CONFIRMATION">Chờ xác nhận (Online)</option>
-              <option value="DRAFT">Nháp - Chờ duyệt nợ</option>
-              <option value="PROCESSING">Đang xử lý</option>
-              <option value="COMPLETED">Hoàn tất</option>
+              <option value="PENDING_CONFIRMATION">Chờ xác nhận</option>
+              <option value="PROCESSING">Chờ giao hàng</option>
+              <option value="COMPLETED">Đã nhận hàng</option>
               <option value="CANCELLED">Đã hủy</option>
             </select>
           </div>
@@ -130,9 +129,9 @@ export function OrderFilterBar({
               className={filterControlClass}
             >
               <option value="">Tất cả thanh toán</option>
-              <option value="UNPAID">Chưa thanh toán (UNPAID)</option>
+              <option value="UNPAID">Chưa thanh toán</option>
               <option value="PARTIALLY_PAID">Thanh toán một phần</option>
-              <option value="PAID">Đã thanh toán (PAID)</option>
+              <option value="PAID">Đã thanh toán</option>
             </select>
           </div>
         </div>

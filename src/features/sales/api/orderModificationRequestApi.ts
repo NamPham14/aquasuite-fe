@@ -2,7 +2,9 @@ import { baseApi } from '../../../shared/api/baseApi.ts'
 import type { PageResponse } from '../../../shared/api/types.ts'
 import type {
   ApproveOrderModificationRequest,
+  CreateMyOrderModificationRequestPayload,
   CreateOrderModificationRequestPayload,
+  CustomerOrderModificationRequestReceipt,
   OrderModificationRequestResponse,
   RecordOrderModificationTaxResultRequest,
   ReviewOrderModificationRequest,
@@ -55,33 +57,55 @@ export const orderModificationRequestApi = baseApi.injectEndpoints({
     approveOrderModificationRequest: builder.mutation<OrderModificationRequestResponse, { requestId: string; body: ApproveOrderModificationRequest }>({
       query: ({ requestId, body }) => ({ url: `/sales/order-modification-requests/${requestId}/approve`, method: 'POST', body }),
       transformResponse: (response) => dataOf<OrderModificationRequestResponse>(response),
-      invalidatesTags: (_result, _error, { requestId }) => [
+      invalidatesTags: (result, _error, { requestId }) => [
         { type: 'SalesOrder', id: 'MODIFICATION_REQUEST_LIST' },
         { type: 'SalesOrder', id: `MODIFICATION_REQUEST-${requestId}` },
         { type: 'SalesOrder', id: 'LIST' },
-        { type: 'SalesInvoice', id: 'LIST' },
-        { type: 'OrderPayment', id: 'LIST' },
+        { type: 'SalesOrder', id: 'ME_LIST' },
+        ...(result?.orderId
+          ? [
+              { type: 'SalesOrder' as const, id: result.orderId },
+              { type: 'StockReservation' as const, id: result.orderId },
+              { type: 'SalesInvoice' as const, id: `ORDER-${result.orderId}` },
+              { type: 'OrderPayment' as const, id: result.orderId },
+            ]
+          : []),
+        'SalesInvoice',
+        'OrderPayment',
+        { type: 'StockReservation', id: 'ORDER_LIST' },
+        'Delivery',
+        'CustomerDebt',
         { type: 'AuditLog', id: `ORDER_MODIFICATION_REQUEST:${requestId}` },
       ],
     }),
     rejectOrderModificationRequest: builder.mutation<OrderModificationRequestResponse, { requestId: string; body: ReviewOrderModificationRequest }>({
       query: ({ requestId, body }) => ({ url: `/sales/order-modification-requests/${requestId}/reject`, method: 'POST', body }),
       transformResponse: (response) => dataOf<OrderModificationRequestResponse>(response),
-      invalidatesTags: (_result, _error, { requestId }) => [
+      invalidatesTags: (result, _error, { requestId }) => [
         { type: 'SalesOrder', id: 'MODIFICATION_REQUEST_LIST' },
         { type: 'SalesOrder', id: `MODIFICATION_REQUEST-${requestId}` },
+        ...(result?.orderId ? [{ type: 'SalesOrder' as const, id: result.orderId }] : []),
         { type: 'AuditLog', id: `ORDER_MODIFICATION_REQUEST:${requestId}` },
       ],
     }),
     recordOrderModificationTaxResult: builder.mutation<OrderModificationRequestResponse, { requestId: string; body: RecordOrderModificationTaxResultRequest }>({
       query: ({ requestId, body }) => ({ url: `/sales/order-modification-requests/${requestId}/tax-result`, method: 'POST', body }),
       transformResponse: (response) => dataOf<OrderModificationRequestResponse>(response),
-      invalidatesTags: (_result, _error, { requestId }) => [
+      invalidatesTags: (result, _error, { requestId }) => [
         { type: 'SalesOrder', id: 'MODIFICATION_REQUEST_LIST' },
         { type: 'SalesOrder', id: `MODIFICATION_REQUEST-${requestId}` },
         { type: 'SalesOrder', id: 'LIST' },
-        { type: 'SalesInvoice', id: 'LIST' },
-        { type: 'OrderPayment', id: 'LIST' },
+        ...(result?.orderId
+          ? [
+              { type: 'SalesOrder' as const, id: result.orderId },
+              { type: 'SalesInvoice' as const, id: `ORDER-${result.orderId}` },
+              { type: 'OrderPayment' as const, id: result.orderId },
+            ]
+          : []),
+        'SalesInvoice',
+        'OrderPayment',
+        { type: 'PaymentAllocation', id: 'QUEUE' },
+        'CustomerDebt',
         { type: 'AuditLog', id: `ORDER_MODIFICATION_REQUEST:${requestId}` },
       ],
     }),
@@ -95,7 +119,25 @@ export const orderModificationRequestApi = baseApi.injectEndpoints({
     createOrderModificationRequest: builder.mutation<OrderModificationRequestResponse, CreateOrderModificationRequestPayload>({
       query: (body) => ({ url: '/sales/order-modification-requests', method: 'POST', body }),
       transformResponse: (response) => dataOf<OrderModificationRequestResponse>(response),
-      invalidatesTags: [{ type: 'SalesOrder', id: 'MODIFICATION_REQUEST_LIST' }],
+      invalidatesTags: (_result, _error, body) => [
+        { type: 'SalesOrder', id: 'MODIFICATION_REQUEST_LIST' },
+        { type: 'SalesOrder', id: body.orderId },
+        { type: 'StockReservation', id: body.orderId },
+      ],
+    }),
+    createMyOrderModificationRequest: builder.mutation<
+      CustomerOrderModificationRequestReceipt,
+      { orderId: string; body: CreateMyOrderModificationRequestPayload }
+    >({
+      query: ({ orderId, body }) => ({
+        url: `/sales/orders/me/${orderId}/modification-requests`,
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (response) => dataOf<CustomerOrderModificationRequestReceipt>(response),
+      invalidatesTags: (_result, error) => error
+        ? []
+        : [{ type: 'SalesOrder', id: 'MY_ACTIVE_MODIFICATION_REQUESTS' }],
     }),
   }),
 })
@@ -108,4 +150,5 @@ export const {
   useRecordOrderModificationTaxResultMutation,
   useSendOrderModificationResultEmailMutation,
   useCreateOrderModificationRequestMutation,
+  useCreateMyOrderModificationRequestMutation,
 } = orderModificationRequestApi

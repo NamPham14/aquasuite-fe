@@ -3,7 +3,7 @@ import { useAuth } from '../../iam'
 import { managementFieldClass } from '../../../shared/ui/ManagementDialog'
 import { ManagementTable } from '../../../shared/ui/ManagementTable'
 import { normalizeApiError } from '../../../shared/api/apiError'
-import { useReservationOrderQuery, useReservationQuery, useReservationReceiptsQuery, useSubmitReservationMutation, useRetryReservationMutation } from '../api/reservationApi'
+import { useReservationOrderQuery, useReservationQuery, useReservationReceiptsQuery, useSubmitReservationMutation, useRetryReservationMutation, useReconcileReservationMutation } from '../api/reservationApi'
 import { useReservationHistoryQuery } from '../api/reservationManagementApi'
 import type { ReservationOrder, ReservationRequest } from '../types/reservation.types'
 import { money, primaryButton, secondaryButton } from '../lib/deposit'
@@ -28,6 +28,7 @@ export function ReservationWorkspace({ orderId, embedded = false, initialOrder, 
   const receipts = useReservationReceiptsQuery(orderId, { skip: !allowed || embedded || !showMoney, refetchOnMountOrArgChange: true })
   const [submit, submitting] = useSubmitReservationMutation()
   const [retry, retrying] = useRetryReservationMutation()
+  const [reconcile, reconciling] = useReconcileReservationMutation()
   const [tab, setTab] = useState<'stock' | 'history'>('stock')
   const [selecting, setSelecting] = useState(false)
   const [quantities, setQuantities] = useState<Record<string, string>>({})
@@ -41,7 +42,7 @@ export function ReservationWorkspace({ orderId, embedded = false, initialOrder, 
   const historyTab = useRef<HTMLButtonElement>(null)
   const view = canReadReservation ? reservation.currentData : undefined
   const detail = initialOrder ?? order.currentData
-  const busy = submitting.isLoading || retrying.isLoading
+  const busy = submitting.isLoading || retrying.isLoading || reconciling.isLoading
   const blocked = busy || releaseBusy || pendingReservation !== null
   const eligible = !!detail && ['CONFIRMED', 'PROCESSING'].includes(detail.orderStatus) && detail.items.length > 0 && detail.items.every((item) => item.variantId)
   const decisions = history.currentData?.decisions ?? []
@@ -75,23 +76,30 @@ export function ReservationWorkspace({ orderId, embedded = false, initialOrder, 
     lock.current = true; setError(''); setNotice(''); setPendingReservation(request); onBlockedChange?.(true)
     try {
       await submit({ orderId, ...request }).unwrap()
-      setPendingReservation(null); onBlockedChange?.(false); setNotice('Đã cập nhật yêu cầu giữ hàng.'); refresh()
+      setPendingReservation(null); onBlockedChange?.(false); setNotice('Đã cập nhật yêu cầu giữ hàng.')
     } catch (failure) {
       if (!uncertain(failure)) { setPendingReservation(null); onBlockedChange?.(false) }
       setError(normalizeApiError(failure).message)
     } finally { lock.current = false }
   }
   async function retryAllocation() {
-    if (lock.current || !view?.allocationId || blocked || !eligible || changedOrder || history.isFetching || history.isError) return
+    if (lock.current || !view?.allocationId || blocked || !eligible || changedOrder || view.scopeChanged || history.isFetching || history.isError) return
     lock.current = true; setError(''); setNotice(''); onBlockedChange?.(true)
-    try { await retry({ orderId, allocationId: view.allocationId }).unwrap(); setNotice('Đã thử lại phân bổ.'); refresh() }
+    try { await retry({ orderId, allocationId: view.allocationId }).unwrap(); setNotice('Đã thử lại phân bổ.') }
+    catch (failure) { setError(normalizeApiError(failure).message) }
+    finally { lock.current = false; onBlockedChange?.(false) }
+  }
+  async function reconcileScope() {
+    if (lock.current || !view?.scopeChanged || blocked || !eligible || changedOrder || history.isFetching || history.isError) return
+    lock.current = true; setError(''); setNotice(''); onBlockedChange?.(true)
+    try { await reconcile(orderId).unwrap(); setNotice('Đã đồng bộ phạm vi giữ hàng theo đơn hàng mới nhất.'); refresh() }
     catch (failure) { setError(normalizeApiError(failure).message) }
     finally { lock.current = false; onBlockedChange?.(false) }
   }
   if (!allowed) return null
   const loadError = (!initialOrder && order.error) || (canReadReservation && reservation.error)
   const stocks = history.currentData?.reservations ?? []
-  const commandDisabled = busy || releaseBusy || (!pendingReservation && (!eligible || changedOrder || reservation.isFetching || history.isFetching || history.isError || !!loadError || (view?.reservationRequested && !view.payment.depositSatisfied)))
+  const commandDisabled = busy || releaseBusy || (!pendingReservation && (!eligible || changedOrder || !!view?.scopeChanged || reservation.isFetching || history.isFetching || history.isError || !!loadError || (view?.reservationRequested && !view.payment.depositSatisfied)))
   return <section aria-label="Cọc và hàng giữ" className="overflow-hidden rounded-lg border border-slate-200 bg-white text-sm leading-relaxed text-slate-900">
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 p-4 sm:p-5">
       <div><h2 className="font-semibold">{embedded ? 'Hàng giữ của đơn' : `Cọc & hàng giữ · ${detail?.orderCode ?? orderId}`}</h2>
@@ -137,6 +145,7 @@ export function ReservationWorkspace({ orderId, embedded = false, initialOrder, 
       {view && detail && !loadError && <>
         {!view.payment.depositSatisfied && <p className="text-amber-900">{view.payment.depositRequired === 0 ? 'Chưa có mức cọc thỏa thuận.' : 'Chưa đủ cọc đã xác minh.'} Chưa đủ điều kiện phân bổ hàng giữ.</p>}
         {changedOrder && <p className="text-amber-900">Đơn có thay đổi hủy/giảm đã duyệt hoặc đang chờ hoàn tất. Cần đối chiếu phạm vi giữ trước khi giữ thêm hàng theo yêu cầu cũ.</p>}
+        {view.scopeChanged && !changedOrder && <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-950"><p className="font-medium">Đơn hàng hoặc hóa đơn nháp đã thay đổi sản phẩm/giá trị so với phạm vi giữ hàng ban đầu.</p><button type="button" className={primaryButton} disabled={blocked || !eligible || history.isFetching || history.isError} onClick={() => void reconcileScope()}>Đồng bộ phạm vi đơn &amp; giữ hàng</button></div>}
         {!view.reservationRequested && !selecting && <div className="space-y-3"><p className="text-slate-600">Đơn chưa có yêu cầu giữ hàng.</p><button type="button" className={primaryButton} disabled={!eligible || blocked || changedOrder || history.isFetching || history.isError} onClick={() => setSelecting(true)}>Chọn hàng cần giữ</button></div>}
         {(view.reservationRequested || selecting) && <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void reserve(view.reservationRequested ? 'synchronize' : 'requests') }}>
           {!view.reservationRequested && <>
@@ -151,7 +160,7 @@ export function ReservationWorkspace({ orderId, embedded = false, initialOrder, 
             {!view.reservationRequested && <button type="button" className={secondaryButton} disabled={blocked} onClick={() => setSelecting(false)}>Hủy chọn hàng</button>}
           </div>
         </form>}
-        {view.allocationStatus === 'FAILED' && view.allocationId && <div className="space-y-2 rounded-md bg-rose-50 p-3 text-rose-900"><p>Phân bổ hàng chưa thành công{view.allocationErrorCode ? ` (${view.allocationErrorCode})` : ''}.</p><button type="button" className={secondaryButton} disabled={blocked || !eligible || changedOrder || history.isFetching || history.isError} onClick={() => void retryAllocation()}>Thử lại tác vụ phân bổ</button></div>}
+        {view.allocationStatus === 'FAILED' && view.allocationId && <div className="space-y-2 rounded-md bg-rose-50 p-3 text-rose-900"><p>Phân bổ hàng chưa thành công{view.allocationErrorCode ? ` (${view.allocationErrorCode})` : ''}.</p><button type="button" className={secondaryButton} disabled={blocked || !eligible || changedOrder || !!view.scopeChanged || history.isFetching || history.isError} onClick={() => void retryAllocation()}>Thử lại tác vụ phân bổ</button></div>}
         {!eligible && <p className="text-amber-900">Đơn phải đã xác nhận/đang xử lý và mọi dòng phải có SKU biến thể hợp lệ để tạo hoặc bổ sung hàng giữ.</p>}
         <details className="border-t border-slate-200 pt-4"><summary className="cursor-pointer font-medium text-sky-800">Phạm vi yêu cầu ban đầu và mã tham chiếu</summary><div className="mt-3 space-y-3"><p className="text-slate-600">Yêu cầu và chờ hàng ban đầu là thông tin lịch sử, không xác định số thiếu hiện tại sau hủy/giảm. Giữ hàng không phải quyền xuất kho.</p><p>Kho: <strong>{view.warehouseCode || 'Chưa chốt'}</strong> · Phân bổ: <strong>{reservationLabel(view.allocationStatus)}</strong></p>
           <ul className="space-y-2 text-xs">{stocks.map((row) => <li key={row.reservationId} className="break-words [overflow-wrap:anywhere]">Dòng đơn: {row.orderItemId} · Biến thể: {row.variantId} · Yêu cầu ban đầu: {row.requestedQty} · Chờ hàng ban đầu: {row.waitingQty}</li>)}</ul>

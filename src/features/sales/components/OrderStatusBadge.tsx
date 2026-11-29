@@ -2,10 +2,10 @@ import { StatusBadge, type StatusTone } from '../../../shared/ui/Badge'
 import type { OrderStatus } from '../types/salesOrder.types'
 
 const STATUS_CONFIG: Record<OrderStatus, { label: string; tone: StatusTone }> = {
-  DRAFT: { label: 'Nháp (Chờ duyệt nợ)', tone: 'warning' },
+  DRAFT: { label: 'Chờ duyệt công nợ', tone: 'warning' },
   PENDING_CONFIRMATION: { label: 'Chờ xác nhận', tone: 'warning' },
-  PROCESSING: { label: 'Đang xử lý', tone: 'accent' },
-  COMPLETED: { label: 'Hoàn tất', tone: 'positive' },
+  PROCESSING: { label: 'Chờ giao hàng', tone: 'accent' },
+  COMPLETED: { label: 'Đã nhận hàng', tone: 'positive' },
   CANCELLED: { label: 'Đã hủy', tone: 'danger' },
 }
 

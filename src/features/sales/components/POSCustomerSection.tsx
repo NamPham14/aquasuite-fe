@@ -10,12 +10,10 @@ import {
   RotateCcw,
   ChevronDown,
   ChevronUp,
-  UserPlus,
   Filter,
 } from 'lucide-react'
 import { useGetCustomerOptionsQuery, type CustomerOption } from '../api/customerApi'
 import { useLazyGetCustomerCreditSummaryQuery } from '../api/salesOrderApi'
-import { QuickCreateCustomerModal } from './QuickCreateCustomerModal'
 
 interface POSCustomerSectionProps {
   selectedCustomer: CustomerOption | null
@@ -49,7 +47,6 @@ export function POSCustomerSection({
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [filterType, setFilterType] = useState<'ALL' | 'RETAIL' | 'PROJECT'>('ALL')
   const [showDebtModal, setShowDebtModal] = useState(false)
-  const [showCreateModal, setShowCreateModal] = useState(false)
   const customerDropdownRef = useRef<HTMLDivElement>(null)
 
   // Đóng dropdown khi click ra ngoài hoặc bấm Escape
@@ -145,7 +142,7 @@ export function POSCustomerSection({
         </h4>
 
         <div className="flex items-center gap-2">
-          {selectedCustomer ? (
+          {selectedCustomer && (
             <button
               type="button"
               onClick={() => onSelectCustomer(null)}
@@ -153,15 +150,6 @@ export function POSCustomerSection({
             >
               <RotateCcw className="w-3 h-3" />
               <span>Đổi khách hàng</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setShowCreateModal(true)}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200 px-2 py-0.5 rounded transition shadow-2xs"
-            >
-              <UserPlus className="w-3 h-3 text-sky-600" />
-              <span>+ Thêm khách mới</span>
             </button>
           )}
         </div>
@@ -395,37 +383,10 @@ export function POSCustomerSection({
                       </button>
                     ))
                   ) : (
-                    <div className="p-4 text-center text-xs text-slate-500 space-y-2">
+                    <div className="p-4 text-center text-xs text-slate-500">
                       <p>Không tìm thấy khách hàng nào khớp với "{searchTerm}".</p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowCreateModal(true)
-                          setDropdownOpen(false)
-                        }}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 hover:text-sky-700 underline"
-                      >
-                        <UserPlus className="w-3.5 h-3.5" />
-                        <span>Bấm vào đây để tạo mới khách hàng "{searchTerm}"</span>
-                      </button>
                     </div>
                   )}
-                </div>
-
-                {/* 4. Footer Dropdown: Nút Thêm mới khách hàng */}
-                <div className="p-2 bg-slate-50 flex items-center justify-between text-xs">
-                  <span className="text-[11px] text-slate-400">Không tìm thấy khách hàng?</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowCreateModal(true)
-                      setDropdownOpen(false)
-                    }}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-700 hover:text-sky-800 bg-white border border-sky-200 px-2.5 py-1 rounded shadow-2xs hover:bg-sky-50 transition"
-                  >
-                    <UserPlus className="w-3.5 h-3.5 text-sky-600" />
-                    <span>Thêm khách hàng mới</span>
-                  </button>
                 </div>
               </div>
             )}
@@ -444,14 +405,25 @@ export function POSCustomerSection({
                 onChange={(e) => onChangeWalkInName(e.target.value)}
                 className="w-full px-2.5 py-1.5 text-xs rounded border border-slate-200 focus:outline-none focus:border-sky-500"
               />
-              <input
-                type="text"
-                placeholder="Số điện thoại khách lẻ"
-                value={walkInPhone}
-                onChange={(e) => onChangeWalkInPhone(e.target.value)}
-                className="w-full px-2.5 py-1.5 text-xs rounded border border-slate-200 focus:outline-none focus:border-sky-500"
-              />
+              <div>
+                <input
+                  type="text"
+                  placeholder="SĐT khách lẻ (VD: 0912345678)"
+                  value={walkInPhone}
+                  onChange={(e) => onChangeWalkInPhone(e.target.value)}
+                  className={`w-full px-2.5 py-1.5 text-xs rounded border focus:outline-none ${
+                    walkInPhone.trim() && !/^0[35789][0-9]{8}$/.test(walkInPhone.trim())
+                      ? 'border-rose-400 bg-rose-50/40 text-rose-900 focus:border-rose-500'
+                      : 'border-slate-200 focus:border-sky-500'
+                  }`}
+                />
+              </div>
             </div>
+            {walkInPhone.trim() && !/^0[35789][0-9]{8}$/.test(walkInPhone.trim()) && (
+              <p className="text-[11px] text-rose-600 mt-1">
+                Số điện thoại chưa đúng định dạng (cần 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09).
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -472,20 +444,6 @@ export function POSCustomerSection({
           />
         </div>
       )}
-
-      {/* MODAL THÊM NHANH KHÁCH HÀNG MỚI VÀO CRM */}
-      <QuickCreateCustomerModal
-        isOpen={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        initialName={searchTerm}
-        existingCustomers={customerOptions}
-        onCustomerCreated={(newCustomer) => {
-          onSelectCustomer(newCustomer)
-          setShowCreateModal(false)
-          setDropdownOpen(false)
-          setSearchTerm('')
-        }}
-      />
 
       {/* MODAL TRA CỨU CÔNG NỢ (HÀO - CREDIT CONTROL) */}
       {showDebtModal && (
