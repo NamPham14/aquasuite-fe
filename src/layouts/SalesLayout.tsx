@@ -48,16 +48,19 @@ export function SalesLayout() {
 
       {/* Thanh điều hướng kiểu Gallery */}
       <header className="sticky top-0 z-30 bg-[#FAF9F6]/92 backdrop-blur-md border-b border-[#E6E2DA]">
-        <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 h-[68px] flex items-center justify-between gap-6">
+        <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 h-[72px] flex items-center justify-between gap-6">
           <Link
             to="/storefront"
             className="flex flex-col leading-none shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#171614]"
           >
-            <span className="font-editorial text-xl sm:text-[22px] tracking-[0.08em] text-[#171614] font-medium uppercase">
-              AquaSuite
+            <span className="font-editorial text-[20px] sm:text-[26px] tracking-[0.06em] text-[#171614] font-semibold uppercase whitespace-nowrap">
+              Thám Vân Home
             </span>
-            <span className="mt-1 text-[9px] uppercase tracking-[0.26em] text-[#78736A]">
-              By Thám Vân Home
+            <span className="mt-1.5 flex items-center gap-2">
+              <span className="h-px w-4 bg-[#8C6D46] shrink-0" aria-hidden="true" />
+              <span className="text-[9px] sm:text-[9.5px] uppercase tracking-[0.24em] text-[#78736A] whitespace-nowrap">
+                AquaSuite Showroom
+              </span>
             </span>
           </Link>
 
@@ -152,11 +155,17 @@ export function SalesLayout() {
       <footer className="bg-[#171614] text-[#C8C3BA] border-t border-[#2A2824]">
         <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 py-12 sm:py-16 grid grid-cols-1 md:grid-cols-12 gap-10">
           <div className="md:col-span-5 space-y-3">
-            <p className="font-editorial text-2xl tracking-[0.06em] text-white uppercase">
-              AquaSuite
-            </p>
+            <div className="space-y-1.5">
+              <p className="font-editorial text-2xl sm:text-[26px] tracking-[0.06em] text-white font-semibold uppercase">
+                Thám Vân Home
+              </p>
+              <p className="flex items-center gap-2 text-[10px] uppercase tracking-[0.24em] text-[#C5B091]">
+                <span className="h-px w-4 bg-[#8C6D46] shrink-0" aria-hidden="true" />
+                <span>AquaSuite Showroom</span>
+              </p>
+            </div>
             <p className="text-xs leading-relaxed text-[#9C978E] max-w-sm">
-              Showroom Thám Vân Home — Giải pháp thiết bị vệ sinh và hệ thống cấp thoát nước đồng bộ cho biệt thự, căn hộ và công trình nghỉ dưỡng.
+              Giải pháp thiết bị vệ sinh chính hãng và hệ thống cấp thoát nước đồng bộ cho biệt thự, căn hộ và công trình nghỉ dưỡng.
             </p>
           </div>
 
@@ -207,7 +216,7 @@ export function SalesLayout() {
 
         <div className="border-t border-[#282622]">
           <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[#7D7870]">
-            <span>&copy; 2026 AquaSuite Showroom &mdash; Thám Vân Home</span>
+            <span>&copy; 2026 Thám Vân Home &mdash; AquaSuite Showroom</span>
             <span>Không gian kiến trúc phòng tắm đương đại</span>
           </div>
         </div>
