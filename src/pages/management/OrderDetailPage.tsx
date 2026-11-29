@@ -338,7 +338,7 @@ export function OrderDetailPage() {
               type="button"
               onClick={handleCompleteOrder}
               disabled={isCompleting || !isPaid}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold transition shadow-2xs ${
+              className={`hidden items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold transition shadow-2xs ${
                 isPaid
                   ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                   : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
