@@ -294,202 +294,232 @@ export function ProfileOrdersSection({ onTrackDelivery }: ProfileOrdersSectionPr
               order.orderStatus === 'PROCESSING' || order.orderStatus === 'COMPLETED'
             const activeModificationRequest = activeRequestByOrderId.get(order.orderId)
 
+            const showModificationSlot =
+              order.orderStatus === 'PROCESSING' || order.orderStatus === 'PENDING_CONFIRMATION'
+
             return (
               <article
                 key={order.orderId}
-                className="border border-[#E6E2DA] bg-white p-5 hover:border-[#B5AFA5] transition-colors space-y-4"
+                className="border border-[#E6E2DA] bg-white hover:border-[#B5AFA5] transition-colors"
               >
-                {/* Header đơn hàng */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-[#E6E2DA]">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-[#171614] bg-[#FAF9F6] border border-[#E6E2DA] px-2.5 py-1">
+                {/* Band 1: Header — Mã đơn, kênh & thời gian bên trái; cặp trạng thái gọn bên phải */}
+                <div className="px-5 py-3.5 bg-[#FAF9F6] border-b border-[#E6E2DA] flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+                    <span className="font-mono text-xs font-semibold tracking-wide text-[#171614]">
                       {order.orderCode}
                     </span>
-                    <span className="border border-[#D6D1C7] bg-white px-2 py-0.5 text-[10px] uppercase tracking-[0.1em] font-medium text-[#78736A]">
+                    <span className="text-[#D6D1C7]" aria-hidden="true">
+                      &bull;
+                    </span>
+                    <span className="text-[11px] font-medium text-[#57534E]">
                       {CHANNEL_LABEL[order.orderChannel] ?? order.orderChannel}
                     </span>
-                    <span className={`border px-2.5 py-0.5 text-[10px] uppercase tracking-[0.1em] font-medium ${orderMeta.cls}`}>
+                    <span className="text-[#D6D1C7]" aria-hidden="true">
+                      &bull;
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[#78736A] tabular-nums">
+                      <Calendar className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{formatDateTime(order.orderDate || order.createdAt)}</span>
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <span
+                      className={`border px-2.5 py-0.5 text-[10px] uppercase tracking-[0.1em] font-semibold whitespace-nowrap ${orderMeta.cls}`}
+                    >
                       {orderMeta.label}
                     </span>
-                    <span className={`border px-2.5 py-0.5 text-[10px] uppercase tracking-[0.1em] font-medium ${payMeta.cls}`}>
+                    <span
+                      className={`border px-2.5 py-0.5 text-[10px] uppercase tracking-[0.1em] font-semibold whitespace-nowrap ${payMeta.cls}`}
+                    >
                       {payMeta.label}
                     </span>
                   </div>
-
-                  <div className="flex items-center gap-1.5 text-[11px] text-[#78736A]">
-                    <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{formatDateTime(order.orderDate || order.createdAt)}</span>
-                  </div>
                 </div>
 
-                {/* Thông tin tóm tắt dự án / sản phẩm online */}
-                {order.projectName && (
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#171614] bg-[#FAF9F6] border border-[#E6E2DA] px-3 py-2">
-                    <Building2 className="h-3.5 w-3.5 text-[#8C6D46]" aria-hidden="true" />
-                    <span className="font-medium">Công trình: {order.projectName}</span>
-                    {order.quotationCode && (
-                      <span className="font-mono text-[11px] text-[#78736A]">
-                        (Từ báo giá {order.quotationCode})
-                      </span>
-                    )}
-                  </div>
-                )}
+                {/* Band 2: Chi tiết tóm tắt sản phẩm & thông tin giao nhận / thanh toán */}
+                <div className="px-5 py-4 space-y-3.5">
+                  {order.projectName && (
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[#171614] bg-[#FAF9F6] border border-[#E6E2DA] px-3 py-2">
+                      <Building2 className="h-3.5 w-3.5 text-[#8C6D46] shrink-0" aria-hidden="true" />
+                      <span className="font-medium">Công trình: {order.projectName}</span>
+                      {order.quotationCode && (
+                        <span className="font-mono text-[11px] text-[#78736A]">
+                          (Từ báo giá {order.quotationCode})
+                        </span>
+                      )}
+                    </div>
+                  )}
 
-                {onlineMeta && onlineMeta.items.length > 0 ? (
-                  <div className="divide-y divide-[#F0EDE6]">
-                    {onlineMeta.items.map((item) => (
-                      <div
-                        key={item.orderItemId}
-                        className="flex items-center justify-between gap-3 py-2 text-xs"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Package className="h-3.5 w-3.5 text-[#8C6D46] shrink-0" aria-hidden="true" />
-                          <span className="font-medium text-[#171614] truncate">
-                            {item.comboId && item.variantName
-                              ? `${item.productName} · ${item.variantName}`
-                              : item.productName}
-                          </span>
-                          {item.comboId && (
-                            <span className="border border-[#D6D1C7] bg-[#FAF9F6] px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] font-semibold text-[#8C6D46] shrink-0">
-                              Combo
+                  {onlineMeta && onlineMeta.items.length > 0 ? (
+                    <div className="divide-y divide-[#F0EDE6]">
+                      {onlineMeta.items.map((item) => (
+                        <div
+                          key={item.orderItemId}
+                          className="flex items-center justify-between gap-4 py-2 first:pt-0 last:pb-0 text-xs"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Package className="h-3.5 w-3.5 text-[#8C6D46] shrink-0" aria-hidden="true" />
+                            <span className="font-medium text-[#171614] truncate">
+                              {item.comboId && item.variantName
+                                ? `${item.productName} · ${item.variantName}`
+                                : item.productName}
                             </span>
-                          )}
-                          <span className="text-[11px] font-mono text-[#78736A] shrink-0">
-                            &times; {item.quantity}
+                            {item.comboId && (
+                              <span className="border border-[#D6D1C7] bg-[#FAF9F6] px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] font-semibold text-[#8C6D46] shrink-0">
+                                Combo
+                              </span>
+                            )}
+                            <span className="text-[11px] font-mono text-[#78736A] shrink-0">
+                              &times;{item.quantity}
+                            </span>
+                          </div>
+                          <span className="text-xs font-medium text-[#57534E] tabular-nums shrink-0">
+                            {formatVnd(item.lineTotal)}
                           </span>
                         </div>
-                        <span className="font-semibold text-[#171614] tabular-nums shrink-0">
-                          {formatVnd(item.lineTotal)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-xs text-[#57534E]">
-                    Số lượng mặt hàng trong đơn:{' '}
-                    <strong className="text-[#171614] tabular-nums">{order.itemCount}</strong>
-                    {order.depositAmount != null && order.depositAmount > 0 && (
-                      <>
-                        {' · '}Tiền cọc yêu cầu:{' '}
-                        <strong className="text-[#8C6D46] tabular-nums">
-                          {formatVnd(order.depositAmount)}
-                        </strong>
-                      </>
-                    )}
-                  </p>
-                )}
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[#57534E]">
+                      Số lượng mặt hàng trong đơn:{' '}
+                      <strong className="text-[#171614] tabular-nums">{order.itemCount}</strong>
+                      {order.depositAmount != null && order.depositAmount > 0 && (
+                        <>
+                          {' · '}Tiền cọc yêu cầu:{' '}
+                          <strong className="text-[#8C6D46] tabular-nums">
+                            {formatVnd(order.depositAmount)}
+                          </strong>
+                        </>
+                      )}
+                    </p>
+                  )}
 
-                {/* Footer địa chỉ & hành động */}
-                <div className="pt-3 border-t border-[#E6E2DA] flex flex-wrap items-center justify-between gap-4 text-xs">
-                  <div className="space-y-1.5 min-w-0 flex-1">
-                    {order.deliveryAddress && (
-                      <div className="flex items-start gap-1.5 text-[11px] text-[#6B6760]">
-                        <MapPin className="h-3.5 w-3.5 text-[#8C867C] shrink-0 mt-0.5" aria-hidden="true" />
-                        <span className="line-clamp-1">{order.deliveryAddress}</span>
-                      </div>
-                    )}
-                    {onlineMeta ? (
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#171614]">
-                        {onlineMeta.paymentMethod === 'BANK_TRANSFER' ? (
-                          <>
-                            <QrCode className="h-3.5 w-3.5 text-[#8C6D46]" aria-hidden="true" />
-                            <span>Chuyển khoản VietQR PayOS</span>
-                          </>
-                        ) : (
-                          <>
-                            <Banknote className="h-3.5 w-3.5 text-[#245C42]" aria-hidden="true" />
-                            <span>Thanh toán tiền mặt (COD)</span>
-                          </>
-                        )}
-                      </div>
-                    ) : (
-                      order.dueDate && (
-                        <p className="text-[11px] text-[#78736A]">
-                          Hạn thanh toán: <span className="text-[#171614] font-medium">{order.dueDate}</span>
-                        </p>
-                      )
-                    )}
-                  </div>
+                  {/* Khối thông tin giao nhận / thanh toán tách biệt khỏi hàng nút thao tác */}
+                  <div className="pt-3 border-t border-[#F0EDE6] flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                    <div className="space-y-1.5 min-w-0 flex-1">
+                      {order.deliveryAddress && (
+                        <div className="flex items-start gap-2 text-xs text-[#57534E]">
+                          <MapPin className="h-3.5 w-3.5 text-[#8C867C] shrink-0 mt-0.5" aria-hidden="true" />
+                          <span className="leading-relaxed break-words">{order.deliveryAddress}</span>
+                        </div>
+                      )}
+                      {onlineMeta ? (
+                        <div className="flex items-center gap-2 text-xs font-medium text-[#171614]">
+                          {onlineMeta.paymentMethod === 'BANK_TRANSFER' ? (
+                            <>
+                              <QrCode className="h-3.5 w-3.5 text-[#8C6D46] shrink-0" aria-hidden="true" />
+                              <span>Chuyển khoản VietQR PayOS</span>
+                            </>
+                          ) : (
+                            <>
+                              <Banknote className="h-3.5 w-3.5 text-[#245C42] shrink-0" aria-hidden="true" />
+                              <span>Thanh toán tiền mặt (COD)</span>
+                            </>
+                          )}
+                        </div>
+                      ) : (
+                        order.dueDate && (
+                          <p className="text-xs text-[#78736A]">
+                            Hạn thanh toán: <span className="text-[#171614] font-medium">{order.dueDate}</span>
+                          </p>
+                        )
+                      )}
+                    </div>
 
-                  <div className="flex flex-wrap items-center gap-3 shrink-0">
-                    <div className="text-right mr-1">
+                    <div className="sm:text-right shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#F0EDE6]">
                       <span className="text-[10px] uppercase tracking-[0.14em] text-[#78736A] block">
                         Tổng thanh toán
                       </span>
-                      <span className="text-base font-semibold text-[#171614] tabular-nums">
+                      <span className="font-editorial text-lg font-normal text-[#171614] tabular-nums">
                         {formatVnd(order.totalAmount)}
                       </span>
                     </div>
+                  </div>
+                </div>
 
+                {/* Band 3: Footer thao tác riêng biệt — luôn thoáng, không bao giờ ép chữ */}
+                <div className="px-5 py-3 bg-[#FAF9F6]/60 border-t border-[#E6E2DA] flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    {showModificationSlot && activeModificationRequest && (
+                      <span
+                        role="status"
+                        className="inline-flex items-center gap-1.5 border border-[#E6D3B3] bg-[#FAF5EB] px-3 py-1.5 text-[11px] font-semibold text-[#854D0E]"
+                      >
+                        {activeModificationRequest.requestStatus === 'PENDING_CANCEL'
+                          ? 'Đang xử lý yêu cầu'
+                          : 'Yêu cầu đang chờ duyệt'}
+                        {': '}
+                        {REQUEST_TYPE_LABEL[activeModificationRequest.requestType] ?? 'đổi / hủy đơn'}
+                      </span>
+                    )}
+
+                    {showModificationSlot && !activeModificationRequest && isLoadingActiveRequests && (
+                      <span
+                        className="border border-[#D6D1C7] bg-white px-3 py-1.5 text-[11px] text-[#78736A]"
+                        role="status"
+                      >
+                        Đang kiểm tra yêu cầu...
+                      </span>
+                    )}
+
+                    {showModificationSlot &&
+                      !activeModificationRequest &&
+                      isActiveRequestsError &&
+                      !isLoadingActiveRequests && (
+                        <span
+                          className="border border-[#E5B8B8] bg-[#FEF2F2] px-3 py-1.5 text-[11px] text-[#991B1B]"
+                          role="alert"
+                        >
+                          Không thể kiểm tra trạng thái yêu cầu
+                        </span>
+                      )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 ml-auto">
                     {trackableDelivery && onTrackDelivery && (
                       <button
                         type="button"
                         onClick={() => onTrackDelivery(order.orderCode)}
-                        className="inline-flex items-center gap-1.5 border border-[#D6D1C7] bg-[#FAF9F6] px-3.5 py-2 text-[11px] uppercase tracking-[0.12em] font-semibold text-[#171614] hover:border-[#171614] transition-colors cursor-pointer"
+                        className="h-9 inline-flex items-center gap-1.5 border border-[#D6D1C7] bg-white px-3.5 text-[11px] uppercase tracking-[0.12em] font-semibold text-[#171614] hover:border-[#171614] transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        <Truck className="h-3.5 w-3.5 text-[#8C6D46]" aria-hidden="true" />
+                        <Truck className="h-3.5 w-3.5 text-[#8C6D46] shrink-0" aria-hidden="true" />
                         <span>Theo dõi giao</span>
                       </button>
                     )}
 
-                    {(order.orderStatus === 'PROCESSING' || order.orderStatus === 'PENDING_CONFIRMATION')
-                      && activeModificationRequest && (
-                        <span
-                          role="status"
-                          className="inline-flex items-center gap-1.5 border border-[#E6D3B3] bg-[#FAF5EB] px-3.5 py-2 text-[11px] font-semibold text-[#854D0E]"
+                    {showModificationSlot &&
+                      !activeModificationRequest &&
+                      !isLoadingActiveRequests &&
+                      !isActiveRequestsError && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOrderDialogMode('request')
+                            setSelectedOrderId(order.orderId)
+                          }}
+                          className="h-9 inline-flex items-center gap-1.5 border border-[#D6D1C7] bg-white px-3.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#171614] transition-colors hover:border-[#171614] cursor-pointer whitespace-nowrap"
                         >
-                          {activeModificationRequest.requestStatus === 'PENDING_CANCEL'
-                            ? 'Đang xử lý yêu cầu'
-                            : 'Yêu cầu đang chờ duyệt'}
-                          {': '}
-                          {REQUEST_TYPE_LABEL[activeModificationRequest.requestType] ?? 'đổi / hủy đơn'}
-                        </span>
+                          <ArrowUpRight className="h-3.5 w-3.5 text-[#8C6D46] shrink-0" aria-hidden="true" />
+                          <span>Yêu cầu đổi / hủy</span>
+                        </button>
                       )}
-
-                    {(order.orderStatus === 'PROCESSING' || order.orderStatus === 'PENDING_CONFIRMATION')
-                      && !activeModificationRequest && isLoadingActiveRequests && (
-                        <span className="border border-[#D6D1C7] bg-[#FAF9F6] px-3.5 py-2 text-[11px] text-[#78736A]" role="status">
-                          Đang kiểm tra yêu cầu...
-                        </span>
-                      )}
-
-                    {(order.orderStatus === 'PROCESSING' || order.orderStatus === 'PENDING_CONFIRMATION')
-                      && !activeModificationRequest && isActiveRequestsError && !isLoadingActiveRequests && (
-                        <span className="border border-[#E5B8B8] bg-[#FEF2F2] px-3.5 py-2 text-[11px] text-[#991B1B]" role="alert">
-                          Không thể kiểm tra trạng thái yêu cầu
-                        </span>
-                      )}
-
-                    {(order.orderStatus === 'PROCESSING' || order.orderStatus === 'PENDING_CONFIRMATION')
-                      && !activeModificationRequest && !isLoadingActiveRequests && !isActiveRequestsError && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOrderDialogMode('request')
-                          setSelectedOrderId(order.orderId)
-                        }}
-                        className="inline-flex items-center gap-1.5 border border-[#D6D1C7] bg-[#FAF9F6] px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#171614] transition-colors hover:border-[#171614]"
-                      >
-                        <ArrowUpRight className="h-3.5 w-3.5 text-[#8C6D46]" aria-hidden="true" />
-                        <span>Yêu cầu đổi / hủy</span>
-                      </button>
-                    )}
 
                     {needsPayos ? (
                       <Link
                         to={`/checkout/result?orderId=${encodeURIComponent(order.orderId)}`}
-                        className="inline-flex items-center gap-1.5 border border-[#171614] bg-[#171614] px-4 py-2 text-[11px] uppercase tracking-[0.14em] font-semibold text-[#FAF9F6] hover:bg-[#2A2825] transition-colors"
+                        className="h-9 inline-flex items-center gap-1.5 border border-[#171614] bg-[#171614] px-4 text-[11px] uppercase tracking-[0.14em] font-semibold text-[#FAF9F6] hover:bg-[#2A2825] transition-colors whitespace-nowrap"
                       >
                         <span>Thanh toán PayOS</span>
-                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       </Link>
                     ) : onlineMeta ? (
                       <Link
                         to={`/checkout/result?orderId=${encodeURIComponent(order.orderId)}`}
-                        className="inline-flex items-center gap-1.5 border border-[#D6D1C7] bg-white px-4 py-2 text-[11px] uppercase tracking-[0.14em] font-semibold text-[#171614] hover:border-[#171614] transition-colors"
+                        className="h-9 inline-flex items-center gap-1.5 border border-[#171614] bg-white px-4 text-[11px] uppercase tracking-[0.14em] font-semibold text-[#171614] hover:bg-[#171614] hover:text-[#FAF9F6] transition-colors whitespace-nowrap"
                       >
                         <span>Chi tiết đơn</span>
-                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       </Link>
                     ) : (
                       <button
@@ -498,7 +528,7 @@ export function ProfileOrdersSection({ onTrackDelivery }: ProfileOrdersSectionPr
                           setOrderDialogMode('details')
                           setSelectedOrderId(order.orderId)
                         }}
-                        className="inline-flex items-center gap-1.5 border border-[#D6D1C7] bg-white px-4 py-2 text-[11px] uppercase tracking-[0.14em] font-semibold text-[#171614] hover:border-[#171614] transition-colors cursor-pointer"
+                        className="h-9 inline-flex items-center gap-1.5 border border-[#171614] bg-white px-4 text-[11px] uppercase tracking-[0.14em] font-semibold text-[#171614] hover:bg-[#171614] hover:text-[#FAF9F6] transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <span>Chi tiết đơn</span>
                       </button>

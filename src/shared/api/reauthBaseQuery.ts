@@ -77,6 +77,19 @@ const authRefreshBaseQuery = fetchBaseQuery({
   baseUrl: getApiBaseUrl(),
 })
 
+/** Nhận diện request GET tới danh mục công khai (permitAll) không phụ thuộc phiên người dùng. */
+function isPublicCatalogRequest(args: string | FetchArgs): boolean {
+  const rawUrl = typeof args === 'string' ? args : args.url
+  const path = rawUrl.split('?')[0]
+  const method = (typeof args === 'string' ? 'GET' : (args.method ?? 'GET')).toUpperCase()
+  if (method !== 'GET') return false
+  return (
+    path === '/sales/catalog-items' ||
+    path === '/catalog/sales-items' ||
+    path.startsWith('/catalog/storefront/')
+  )
+}
+
 /** Gửi request, xử lý 401 bằng refresh single-flight và loại phản hồi thuộc phiên cũ. */
 export const reauthBaseQuery: BaseQueryFn<
   string | FetchArgs,
@@ -92,8 +105,16 @@ export const reauthBaseQuery: BaseQueryFn<
   let result = await rawBaseQuery(args, api, extraOptions)
 
   // Kiểm tra phiên không đổi hoặc kết thúc trong khi request đang chạy.
+  // Bỏ qua bước hủy cho danh mục công khai (200 OK) khi F5 bootstrap tăng generation 0 -> 1.
   const postRequestGen = (api.getState() as AppState)?.auth?.sessionGeneration ?? 0
-  if (postRequestGen !== requestGen || (extraOptions?.isRequestCurrent && !extraOptions.isRequestCurrent())) {
+  const staleForCaller = Boolean(extraOptions?.isRequestCurrent && !extraOptions.isRequestCurrent())
+  const sessionShifted = postRequestGen !== requestGen
+  const isPublicCatalog = isPublicCatalogRequest(args)
+  if (
+    staleForCaller ||
+    (sessionShifted &&
+      (!isPublicCatalog || result.error?.status === 401 || result.error?.status === 403))
+  ) {
     return {
       error: {
         status: 'CUSTOM_ERROR',

@@ -834,3 +834,45 @@ test('Integration Transient vs Definitive Refresh Failure: 503 preserves session
     globalThis.fetch = originalFetch
   }
 })
+
+test('Integration F5 Reload: Public catalog GET during bootstrap sessionGeneration bump (0 -> 1) is not discarded', async () => {
+  mockStorage.clear()
+  _resetActiveRefreshForTesting()
+  const store = createTestStore()
+
+  // Initial pre-bootstrap state: sessionGeneration = 0, accessToken = null
+  assert.strictEqual(store.getState().auth.sessionGeneration, 0)
+
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (input: RequestInfo | URL): Promise<Response> => {
+    const url = getUrl(input)
+    if (url.includes('/api/v1/sales/catalog-items')) {
+      // Simulate useAuthBootstrap dispatching startSession() while public catalog fetch is in-flight
+      store.dispatch(startSession())
+      return new Response(
+        JSON.stringify({ success: true, code: 'SUCCESS', message: 'OK', data: [{ variantId: 'v-1', sku: 'SKU-1' }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    }
+    return new Response('{}', { status: 200 })
+  }
+
+  try {
+    const fakeApi = {
+      getState: store.getState,
+      dispatch: store.dispatch,
+      signal: new AbortController().signal,
+      abort: () => {},
+      extra: undefined,
+      endpoint: 'getSalesCatalogItems',
+      type: 'query' as const,
+    }
+
+    const result = await reauthBaseQuery('/sales/catalog-items', fakeApi as any, {})
+    assert.strictEqual(result.error, undefined)
+    assert.deepStrictEqual((result.data as { data: unknown[] }).data, [{ variantId: 'v-1', sku: 'SKU-1' }])
+    assert.strictEqual(store.getState().auth.sessionGeneration, 1)
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
