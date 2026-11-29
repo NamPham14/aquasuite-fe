@@ -1,6 +1,5 @@
 import { baseApi } from '../../../shared/api/baseApi.ts'
 import type { ApiResponse } from '../../../shared/api/types.ts'
-import type { CustomerDebtDetail } from '../../finance/types/customerDebt.types.ts'
 import type {
   QuotationListItemResponse,
   QuotationResponse,
@@ -10,6 +9,7 @@ import type {
   SalesOrderSummaryResponse,
 } from '../../sales/types/salesOrder.types.ts'
 import type { CustomerDeliveryTracking } from '../types/tracking.types.ts'
+import type { CustomerOrderModificationRequestReceipt } from '../../sales/types/orderModificationRequest.types.ts'
 
 function requireApiData<T>(res: ApiResponse<T>, label: string): T {
   if (res.data === undefined || res.data === null) {
@@ -20,12 +20,6 @@ function requireApiData<T>(res: ApiResponse<T>, label: string): T {
 
 export const customerTrackingApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getMyDebtDetail: builder.query<CustomerDebtDetail, void>({
-      query: () => '/finance/customer-debts/me',
-      transformResponse: (res: ApiResponse<CustomerDebtDetail>) =>
-        requireApiData(res, 'công nợ'),
-      providesTags: [{ type: 'CustomerDebt', id: 'ME' }],
-    }),
     getMyCustomerDeliveries: builder.query<CustomerDeliveryTracking[], void>({
       query: () => '/fulfillment/customer/deliveries',
       transformResponse: (res: ApiResponse<CustomerDeliveryTracking[]>) => res.data ?? [],
@@ -38,6 +32,16 @@ export const customerTrackingApi = baseApi.injectEndpoints({
         responseHandler: async (response) =>
           response.ok ? URL.createObjectURL(await response.blob()) : response.json(),
       }),
+      keepUnusedDataFor: 0,
+      async onCacheEntryAdded(_arg, { cacheDataLoaded, cacheEntryRemoved }) {
+        try {
+          const { data } = await cacheDataLoaded
+          await cacheEntryRemoved
+          URL.revokeObjectURL(data)
+        } catch {
+          /* Không có object URL hợp lệ khi tải ảnh thất bại */
+        }
+      },
     }),
     getMyAllOrders: builder.query<SalesOrderSummaryResponse[], void>({
       query: () => '/sales/orders/me',
@@ -49,6 +53,11 @@ export const customerTrackingApi = baseApi.injectEndpoints({
       transformResponse: (res: ApiResponse<SalesOrderDetailResponse>) =>
         requireApiData(res, 'đơn hàng'),
       providesTags: (_result, _error, orderId) => [{ type: 'SalesOrder', id: orderId }],
+    }),
+    getMyActiveOrderModificationRequests: builder.query<CustomerOrderModificationRequestReceipt[], void>({
+      query: () => '/sales/orders/me/modification-requests/active',
+      transformResponse: (res: ApiResponse<CustomerOrderModificationRequestReceipt[]>) => res.data ?? [],
+      providesTags: [{ type: 'SalesOrder', id: 'MY_ACTIVE_MODIFICATION_REQUESTS' }],
     }),
     getMyQuotations: builder.query<QuotationListItemResponse[], void>({
       query: () => '/sales/quotations/me',
@@ -65,11 +74,11 @@ export const customerTrackingApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useGetMyDebtDetailQuery,
   useGetMyCustomerDeliveriesQuery,
   useGetMyCustomerDeliveryPhotoQuery,
   useGetMyAllOrdersQuery,
   useGetMyOrderDetailQuery,
+  useGetMyActiveOrderModificationRequestsQuery,
   useGetMyQuotationsQuery,
   useGetMyQuotationDetailQuery,
 } = customerTrackingApi

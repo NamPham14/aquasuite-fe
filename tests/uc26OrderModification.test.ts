@@ -5,9 +5,11 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import { register } from 'node:module'
+import { readFileSync } from 'node:fs'
 import { configureStore } from '@reduxjs/toolkit'
 import { baseApi } from '../src/shared/api/baseApi.ts'
 import { authReducer, setCredentials } from '../src/features/iam/model/authSlice.ts'
+import type { CustomerOrderModificationRequestReceipt } from '../src/features/sales/types/orderModificationRequest.types.ts'
 register('./loader.mjs', import.meta.url)
 
 const React = await import('react')
@@ -15,7 +17,10 @@ const { renderToStaticMarkup } = await import('react-dom/server')
 const { Provider } = await import('react-redux')
 const { MemoryRouter } = await import('react-router-dom')
 const { orderModificationRequestApi } = await import('../src/features/sales/api/orderModificationRequestApi.ts')
+const { customerTrackingApi } = await import('../src/features/customer/api/customerTrackingApi.ts')
+const { onlineCheckoutApi } = await import('../src/features/sales/api/onlineCheckoutApi.ts')
 const { OrderModificationRequestsPage } = await import('../src/pages/management/OrderModificationRequestsPage.tsx')
+const { ProfileOrdersSection } = await import('../src/features/customer/components/ProfileOrdersSection.tsx')
 
 const originalFetch = globalThis.fetch
 afterEach(() => { globalThis.fetch = originalFetch })
@@ -39,7 +44,106 @@ function render(store: ReturnType<typeof storeForRoles>, path = '/app/order-modi
   )
 }
 
+async function renderMyOrders(activeRequests: CustomerOrderModificationRequestReceipt[]) {
+  const store = storeForRoles(['CUSTOMER'])
+  const orderId = 'order-active-test'
+  await Promise.all([
+    store.dispatch(customerTrackingApi.util.upsertQueryData('getMyAllOrders', undefined, [{
+      orderId,
+      orderCode: 'SO-TEST-1',
+      orderType: 'RETAIL',
+      orderChannel: 'COUNTER',
+      orderStatus: 'PROCESSING',
+      paymentStatus: 'UNPAID',
+      orderDate: '2026-11-29T00:00:00Z',
+      subtotal: 100000,
+      discountAmount: 0,
+      totalAmount: 100000,
+      itemCount: 1,
+      createdAt: '2026-11-29T00:00:00Z',
+    }])),
+    store.dispatch(onlineCheckoutApi.util.upsertQueryData('getMyOnlineOrders', undefined, [])),
+    store.dispatch(customerTrackingApi.util.upsertQueryData(
+      'getMyActiveOrderModificationRequests',
+      undefined,
+      activeRequests,
+    )),
+  ])
+  const html = renderToStaticMarkup(
+    React.createElement(Provider, { store } as React.ComponentProps<typeof Provider>,
+      React.createElement(MemoryRouter, null,
+        React.createElement(ProfileOrdersSection),
+      ),
+    ),
+  )
+  store.dispatch(baseApi.util.resetApiState())
+  return html
+}
+
 // ─── RTK Query endpoint contract tests ───────────────────────────────────────
+
+test('createMyOrderModificationRequest uses the owned-order route without caller IDs in the body', async () => {
+  let capturedRequest: { url: string; method: string; body: Record<string, unknown> } | null = null
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(String(input), init)
+    capturedRequest = {
+      url: request.url,
+      method: request.method,
+      body: await request.json() as Record<string, unknown>,
+    }
+    return new Response(JSON.stringify({
+      data: {
+        id: 'receipt-1',
+        orderId: 'ord-customer-1',
+        requestType: 'ADDRESS_CHANGE',
+        requestStatus: 'PENDING_REVIEW',
+        customerReason: 'Cần đổi địa chỉ',
+        createdAt: '2026-11-28T15:00:00Z',
+      },
+    }), { headers: { 'Content-Type': 'application/json' } })
+  }
+  const store = storeForRoles(['CUSTOMER'])
+  await store.dispatch(orderModificationRequestApi.endpoints.createMyOrderModificationRequest.initiate({
+    orderId: 'ord-customer-1',
+    body: {
+      requestType: 'ADDRESS_CHANGE',
+      customerReason: 'Cần đổi địa chỉ',
+      requestedDeliveryAddress: 'Địa chỉ mới',
+    },
+  })).unwrap()
+  assert.ok(capturedRequest)
+  assert.ok(capturedRequest.url.endsWith('/sales/orders/me/ord-customer-1/modification-requests'))
+  assert.equal(capturedRequest.method, 'POST')
+  assert.equal(capturedRequest.body.requestType, 'ADDRESS_CHANGE')
+  assert.ok(!('orderId' in capturedRequest.body))
+  assert.ok(!('customerId' in capturedRequest.body))
+  assert.ok(!('requestedBy' in capturedRequest.body))
+  store.dispatch(baseApi.util.resetApiState())
+})
+
+test('getMyActiveOrderModificationRequests loads customer-owned active requests', async () => {
+  let capturedUrl = ''
+  globalThis.fetch = async (input: RequestInfo | URL) => {
+    capturedUrl = input instanceof Request ? input.url : String(input)
+    return new Response(JSON.stringify({
+      data: [{
+        id: 'request-1',
+        orderId: 'order-1',
+        requestType: 'ADDRESS_CHANGE',
+        requestStatus: 'PENDING_REVIEW',
+        customerReason: 'Need new address',
+        createdAt: '2026-11-29T00:00:00Z',
+      }],
+    }), { headers: { 'Content-Type': 'application/json' } })
+  }
+  const store = storeForRoles(['CUSTOMER'])
+  const requests = await store.dispatch(
+    customerTrackingApi.endpoints.getMyActiveOrderModificationRequests.initiate(),
+  ).unwrap()
+  assert.ok(capturedUrl.endsWith('/sales/orders/me/modification-requests/active'))
+  assert.equal(requests[0]?.requestStatus, 'PENDING_REVIEW')
+  store.dispatch(baseApi.util.resetApiState())
+})
 
 test('createOrderModificationRequest calls POST /sales/order-modification-requests', async () => {
   let capturedRequest: { url: string; method: string } | null = null
@@ -236,4 +340,40 @@ test('CreateOrderModificationItemPayload supports REDUCE REMOVE SWAP changeActio
     const item = { orderItemId: 'item-1', changeAction: action }
     assert.equal(item.changeAction, action)
   }
+})
+
+test('My Orders offers staff-reviewed requests before confirmation with payment-safe item options', () => {
+  const ordersSection = readFileSync(new URL(
+    '../src/features/customer/components/ProfileOrdersSection.tsx',
+    import.meta.url,
+  ), 'utf8')
+  const requestDialog = readFileSync(new URL(
+    '../src/features/customer/components/CustomerOrderModificationRequestDialog.tsx',
+    import.meta.url,
+  ), 'utf8')
+
+  assert.ok(ordersSection.includes("order.orderStatus === 'PENDING_CONFIRMATION'"))
+  assert.ok(requestDialog.includes("order.orderStatus !== 'PENDING_CONFIRMATION'"))
+  assert.ok(requestDialog.includes("order.paymentMethod !== 'CASH' || order.paymentStatus !== 'UNPAID'"))
+  assert.ok(requestDialog.includes('Chờ xác nhận'))
+  assert.ok(ordersSection.includes('useGetMyActiveOrderModificationRequestsQuery'))
+  assert.ok(ordersSection.includes('activeRequestByOrderId.get(order.orderId)'))
+  assert.ok(ordersSection.includes('Yêu cầu đang chờ duyệt'))
+  assert.ok(ordersSection.includes('Không thể kiểm tra trạng thái yêu cầu'))
+})
+
+test('My Orders replaces request action with active status and restores it when no active request remains', async () => {
+  const activeRequestHtml = await renderMyOrders([{
+    id: 'request-active',
+    orderId: 'order-active-test',
+    requestType: 'ADDRESS_CHANGE',
+    requestStatus: 'PENDING_REVIEW',
+    customerReason: 'Need new address',
+    createdAt: '2026-11-29T00:00:00Z',
+  }])
+  assert.ok(activeRequestHtml.includes('Yêu cầu đang chờ duyệt: đổi địa chỉ'))
+  assert.ok(!activeRequestHtml.includes('Yêu cầu đổi / hủy'))
+
+  const terminalRequestHtml = await renderMyOrders([])
+  assert.ok(terminalRequestHtml.includes('Yêu cầu đổi / hủy'))
 })
