@@ -16,6 +16,7 @@ export interface ReservationView {
   status: string; depositStatus: string; allocationStatus: string; allocationErrorCode: string | null
   warehouseCode: string | null; allocationId: string | null; lines: ReservationRequest['lines']
   lineStatuses: { orderItemId: string; requestedQty: number; heldQty: number; waitingQty: number; status: string }[]
+  scopeChanged?: boolean
 }
 export interface OrderReceipt {
   transactionId: string; transactionCode: string; amount: number; paymentMethod: string; status: string

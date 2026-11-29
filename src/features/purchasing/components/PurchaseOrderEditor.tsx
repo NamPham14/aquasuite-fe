@@ -23,6 +23,7 @@ import type {
   SupplierItemOptionResponse,
 } from '../types/purchaseOrder.types'
 import { ProductSelectDrawer } from './ProductSelectDrawer'
+import { buildAutoFillRows } from '../lib/poAutoFill'
 
 export interface EditorItemRow {
   variantId: string
@@ -154,36 +155,26 @@ export function PurchaseOrderEditor({
     try {
       const suggestions = await triggerLowStock(supplierId).unwrap()
       if (!suggestions || suggestions.length === 0) {
-        toast.info('Không có sản phẩm nào của nhà cung cấp này đạt ngưỡng sắp hết')
+        toast.info('Không có sản phẩm nào thuộc danh mục của nhà cung cấp này đạt ngưỡng sắp hết')
         return
       }
 
-      let addedCount = 0
-      setItems((prev) => {
-        const existingIds = new Set(prev.map((i) => i.variantId))
-        const newRows: EditorItemRow[] = []
+      const { newRows, alreadyInListCount } = buildAutoFillRows(
+        suggestions,
+        items.map((i) => i.variantId)
+      )
 
-        suggestions.forEach((sug) => {
-          if (!existingIds.has(sug.variantId) && (sug.suggestedQty ?? 0) > 0) {
-            newRows.push({
-              variantId: sug.variantId,
-              sku: sug.sku,
-              productName: sug.productName,
-              unit: sug.unit,
-              quantity: sug.suggestedQty ?? 1,
-              unitCost: sug.lastSupplyPrice ?? null,
-              lastSupplyPrice: sug.lastSupplyPrice,
-            })
-            addedCount++
-          }
+      if (newRows.length > 0) {
+        setItems((prev) => {
+          const prevIds = new Set(prev.map((i) => i.variantId))
+          const uniqueRows = newRows.filter((row) => !prevIds.has(row.variantId))
+          return [...prev, ...uniqueRows]
         })
-
-        return [...prev, ...newRows]
-      })
-      if (addedCount > 0) {
-        toast.success(`Đã tự động thêm ${addedCount} sản phẩm sắp hết vào đơn mua`)
-      } else {
+        toast.success(`Đã tự động thêm ${newRows.length} sản phẩm sắp hết vào đơn mua`)
+      } else if (alreadyInListCount > 0) {
         toast.info('Tất cả sản phẩm gợi ý đã có trong danh sách đơn mua')
+      } else {
+        toast.info('Không có sản phẩm nào cần đặt thêm')
       }
     } catch (err: any) {
       toast.error(err?.data?.message || 'Không thể lấy gợi ý đặt hàng')

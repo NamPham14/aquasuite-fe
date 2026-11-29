@@ -1,4 +1,5 @@
-import { baseApi, type PageResponse } from '../../../shared/api'
+import { baseApi } from '../../../shared/api/baseApi.ts'
+import type { PageResponse } from '../../../shared/api/types.ts'
 import type {
   ApproveQuotationRequest,
   MarkAcceptedRequest,
@@ -184,6 +185,13 @@ export const quotationApi = baseApi.injectEndpoints({
     getRevisionHistory: builder.query<QuotationListItemResponse[], string>({
       query: (quotationCode) => `/sales/quotations/code/${quotationCode}/revisions`,
       transformResponse: (res: any) => res?.data ?? res,
+      providesTags: (result, _err, quotationCode) => [
+        { type: 'Quotation', id: 'LIST' },
+        { type: 'Quotation', id: `REVISION_${quotationCode}` },
+        ...(Array.isArray(result)
+          ? result.map(({ quotationId }) => ({ type: 'Quotation' as const, id: quotationId }))
+          : []),
+      ],
     }),
 
     convertToOrder: builder.mutation<

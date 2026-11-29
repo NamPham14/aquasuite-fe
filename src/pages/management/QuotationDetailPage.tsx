@@ -47,6 +47,7 @@ import {
 import { useAuth } from '../../features/iam/hooks/useAuth'
 import { useCheckCreditMutation } from '../../features/finance/api/customerDebtApi'
 import type { CreditCheckResult } from '../../features/finance/types/customerDebt.types'
+import { resolveQuotationDebtContext } from '../../features/sales/lib/quotationDebt'
 
 export function QuotationDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -98,25 +99,15 @@ export function QuotationDetailPage() {
     setCreditCheckResult(null)
     setIsConvertModalOpen(true)
 
-    // Kiểm tra công nợ nếu báo giá có điều khoản công nợ
-    const netAmount = quotation.summary?.netAmount ?? 0
-    const debtAmount =
-      quotation.remainingDebtAmount ??
-      (quotation.depositPercent && quotation.depositPercent < 100
-        ? (netAmount * (100 - quotation.depositPercent)) / 100
-        : quotation.depositAmount
-          ? netAmount - quotation.depositAmount
-          : 0)
+    // Chỉ kiểm tra hạn mức công nợ khi báo giá thực sự bật điều khoản Công nợ (creditTermDays > 0 và số tiền nợ > 0)
+    const debtContext = resolveQuotationDebtContext(quotation)
 
-    if (
-      quotation.customerId &&
-      (debtAmount > 0 || (quotation.creditTermDays && quotation.creditTermDays > 0))
-    ) {
+    if (quotation.customerId && debtContext.hasDebtTerms) {
       try {
         const res = await checkCredit({
           customerId: quotation.customerId,
           data: {
-            newOrderAmount: debtAmount > 0 ? debtAmount : 0,
+            newOrderAmount: debtContext.remainingDebtAmount,
             orderChannel: 'DIRECT_SALES',
           },
         }).unwrap()
@@ -128,8 +119,12 @@ export function QuotationDetailPage() {
   }
 
   const handleConfirmConvertToOrder = async () => {
-    if (!id) return
-    const isCreditInsufficient = creditCheckResult && !creditCheckResult.approved
+    if (!id || !quotationRaw) return
+    const currentQuotation: QuotationResponse = (quotationRaw as any)?.data || quotationRaw
+    const debtContext = resolveQuotationDebtContext(currentQuotation)
+    const isCreditInsufficient = Boolean(
+      debtContext.hasDebtTerms && creditCheckResult && !creditCheckResult.approved
+    )
 
     if (isCreditInsufficient && !creditIncreaseReason.trim()) {
       toast.error('Vui lòng nhập lý do đề xuất duyệt hạn mức công nợ.')
@@ -206,6 +201,10 @@ export function QuotationDetailPage() {
   }
 
   const quotation: QuotationResponse = (quotationRaw as any)?.data || quotationRaw
+  const convertDebtContext = resolveQuotationDebtContext(quotation)
+  const needsCreditApprovalInModal = Boolean(
+    convertDebtContext.hasDebtTerms && creditCheckResult && !creditCheckResult.approved
+  )
 
   const formatMoney = (val?: number) => {
     if (val === undefined || isNaN(val)) return '0 đ'
@@ -864,7 +863,7 @@ export function QuotationDetailPage() {
                 </div>
                 <div>
                   <span className="text-[11px] text-slate-500 block">Tổng thanh toán:</span>
-                  <span className="font-bold text-sky-800 text-sm">{formatMoney(quotation.summary?.netAmount)}</span>
+                  <span className="font-bold text-sky-800 text-sm">{formatMoney(convertDebtContext.totalAmount)}</span>
                 </div>
                 <div>
                   <span className="text-[11px] text-slate-500 block">Thỏa thuận cọc & nợ:</span>
@@ -874,15 +873,15 @@ export function QuotationDetailPage() {
                 </div>
               </div>
 
-              {/* Phần kiểm tra công nợ khách hàng */}
-              {isCheckingCredit && (
+              {/* Phần kiểm tra công nợ khách hàng (chỉ hiện khi báo giá có điều khoản Công nợ) */}
+              {convertDebtContext.hasDebtTerms && isCheckingCredit && (
                 <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 flex items-center gap-2.5 text-slate-600">
                   <Loader2 className="w-4 h-4 animate-spin text-sky-600 shrink-0" />
                   <span>Đang kiểm tra hồ sơ hạn mức công nợ của khách hàng...</span>
                 </div>
               )}
 
-              {!isCheckingCredit && creditCheckResult && (
+              {convertDebtContext.hasDebtTerms && !isCheckingCredit && creditCheckResult && (
                 creditCheckResult.approved ? (
                   <div className="p-3 bg-emerald-50 rounded-lg border border-emerald-200 text-emerald-800 space-y-1">
                     <div className="flex items-center gap-2 font-bold text-xs text-emerald-800">
@@ -918,7 +917,7 @@ export function QuotationDetailPage() {
                       <div>
                         <span className="text-slate-500">Tiền nợ đơn này:</span>{' '}
                         <strong className="text-amber-800">
-                          {formatMoney(quotation.remainingDebtAmount || 0)}
+                          {formatMoney(convertDebtContext.remainingDebtAmount)}
                         </strong>
                       </div>
                     </div>
@@ -982,7 +981,7 @@ export function QuotationDetailPage() {
               >
                 Hủy bỏ
               </button>
-              {creditCheckResult && !creditCheckResult.approved ? (
+              {needsCreditApprovalInModal ? (
                 <button
                   type="button"
                   onClick={handleConfirmConvertToOrder}
