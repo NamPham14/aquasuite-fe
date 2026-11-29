@@ -1,21 +1,217 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
+  ArrowUpRight,
+  Award,
+  Calendar,
   CheckCircle2,
   Clock,
+  Layers,
   LogIn,
+  MapPin,
   Package,
   RefreshCw,
+  ShieldCheck,
+  Tag,
 } from 'lucide-react'
 import { useAuth } from '../../features/iam/hooks/useAuth.ts'
-import { formatVnd } from '../../shared/lib/money.ts'
+import { formatDateTime, formatVnd } from '../../shared/lib/money.ts'
 import {
   PayosCheckoutPanel,
   useGetOnlineOrderDetailQuery,
+  useGetSalesCatalogItemsQuery,
   useOnlineCheckout,
   type OnlineOrderCheckoutResponse,
+  type OnlineOrderItemResponse,
 } from '../../features/sales'
+import type { CatalogItemOption } from '../../features/sales/types/salesCatalog.types.ts'
+import { isSafeHttpUrl, SPEC_LABELS } from '../../features/sales/lib/comboComponents.ts'
+
+function OrderProductRow({
+  item,
+  catalogItem,
+}: {
+  item: OnlineOrderItemResponse
+  catalogItem?: CatalogItemOption
+}) {
+  const [imgError, setImgError] = useState(false)
+  const targetId = catalogItem?.variantId || item.comboId || item.variantId || item.sku
+  const detailPath = `/products/${encodeURIComponent(targetId)}`
+  const rawImageUrl = catalogItem?.imageUrl?.trim()
+  const hasValidImage = Boolean(rawImageUrl && isSafeHttpUrl(rawImageUrl) && !imgError)
+  const isCombo = Boolean(item.comboId || catalogItem?.isCombo)
+  const unitLabel = catalogItem?.unit?.trim() || 'Sản phẩm'
+
+  const specEntries: [string, string][] = catalogItem?.specifications
+    ? Object.entries(catalogItem.specifications)
+        .filter(([, val]) => Boolean(val && String(val).trim()))
+        .slice(0, 3)
+    : []
+
+  const comboComponents: string[] =
+    catalogItem?.components && catalogItem.components.length > 0
+      ? catalogItem.components.slice(0, 3)
+      : []
+
+  return (
+    <div className="py-5 first:pt-2 last:pb-1 flex flex-col sm:flex-row items-start gap-4 text-xs group">
+      {/* Hình ảnh sản phẩm bấm được để sang trang chi tiết */}
+      <Link
+        to={detailPath}
+        title={`Xem chi tiết ${item.productName}`}
+        className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 border border-[#E6E2DA] bg-[#EFECE6] overflow-hidden flex items-center justify-center hover:border-[#171614] transition-colors relative"
+      >
+        {hasValidImage ? (
+          <img
+            src={rawImageUrl}
+            alt={item.productName}
+            loading="lazy"
+            onError={() => setImgError(true)}
+            className="h-full w-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+          />
+        ) : (
+          <div className="h-full w-full bg-[#EFECE6] flex flex-col items-center justify-center p-2 text-center">
+            <Package className="h-5 w-5 text-[#8C6D46] mb-1" aria-hidden="true" />
+            <span className="font-mono text-[10px] text-[#57534E] truncate max-w-full">
+              {item.sku}
+            </span>
+          </div>
+        )}
+        {isCombo && (
+          <span className="absolute top-1.5 left-1.5 border border-[#171614] bg-[#171614] px-1.5 py-0.5 text-[9px] uppercase tracking-[0.12em] font-semibold text-[#FAF9F6]">
+            Combo
+          </span>
+        )}
+      </Link>
+
+      {/* Thông tin chi tiết sản phẩm */}
+      <div className="flex-1 min-w-0 space-y-2 w-full">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+          <div className="space-y-1 min-w-0">
+            {/* Thương hiệu & Danh mục */}
+            {(catalogItem?.brand || catalogItem?.category || isCombo) && (
+              <div className="flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.14em] text-[#78736A]">
+                {catalogItem?.brand && (
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#8C6D46]">
+                    <Award className="h-3 w-3" aria-hidden="true" />
+                    <span>{catalogItem.brand}</span>
+                  </span>
+                )}
+                {catalogItem?.brand && catalogItem?.category && <span>&middot;</span>}
+                {catalogItem?.category && (
+                  <span className="inline-flex items-center gap-1 text-[#6B6760]">
+                    <Tag className="h-3 w-3" aria-hidden="true" />
+                    <span>{catalogItem.category}</span>
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Tên sản phẩm là link điều hướng sang trang chi tiết */}
+            <Link
+              to={detailPath}
+              className="inline-flex items-center gap-1.5 font-editorial text-base sm:text-lg font-normal text-[#171614] hover:text-[#8C6D46] transition-colors leading-snug"
+            >
+              <span>{item.productName}</span>
+              <ArrowUpRight className="h-4 w-4 shrink-0 text-[#8C6D46]" aria-hidden="true" />
+            </Link>
+          </div>
+
+          {/* Thành tiền & Đơn giá */}
+          <div className="sm:text-right shrink-0">
+            <div className="text-sm font-semibold text-[#171614] tabular-nums">
+              {formatVnd(item.lineTotal)}
+            </div>
+            <div className="text-[11px] text-[#78736A] tabular-nums">
+              {item.quantity} {unitLabel.toLowerCase()} &times; {formatVnd(item.unitPrice)}
+            </div>
+            {item.discountAmount > 0 && (
+              <div className="text-[11px] text-[#245C42] tabular-nums">
+                Tiết kiệm: -{formatVnd(item.discountAmount)}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Phân loại biến thể, Mã SKU & Đơn vị */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#57534E]">
+          {item.variantName && (
+            <span>
+              Phân loại: <strong className="font-medium text-[#171614]">{item.variantName}</strong>
+            </span>
+          )}
+          <span className="text-[#D6D1C7]">&bull;</span>
+          <span>
+            Mã SKU: <strong className="font-mono text-[#171614]">{item.sku}</strong>
+          </span>
+          {catalogItem?.unit && (
+            <>
+              <span className="text-[#D6D1C7]">&bull;</span>
+              <span>
+                Đơn vị: <strong className="font-medium text-[#171614]">{catalogItem.unit}</strong>
+              </span>
+            </>
+          )}
+        </div>
+
+        {/* Mô tả ngắn của sản phẩm */}
+        {catalogItem?.description && (
+          <p className="text-[11px] text-[#6B6760] leading-relaxed line-clamp-2">
+            {catalogItem.description}
+          </p>
+        )}
+
+        {/* Thông số kỹ thuật nổi bật */}
+        {specEntries.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+            {specEntries.map(([key, value]) => (
+              <span
+                key={key}
+                className="border border-[#E6E2DA] bg-[#FAF9F6] px-2 py-0.5 text-[10px] text-[#57534E]"
+              >
+                <span className="text-[#78736A]">{SPEC_LABELS[key] ?? key}:</span>{' '}
+                <strong className="font-medium text-[#171614]">{value}</strong>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Thành phần gói Combo (nếu là sản phẩm Combo) */}
+        {comboComponents.length > 0 && (
+          <div className="border border-[#E6E2DA] bg-[#FAF9F6] px-3 py-2 space-y-1">
+            <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-[#8C6D46] flex items-center gap-1">
+              <Layers className="h-3 w-3" aria-hidden="true" />
+              <span>Thành phần bộ giải pháp ({catalogItem?.components?.length})</span>
+            </p>
+            <ul className="text-[11px] text-[#57534E] list-disc list-inside space-y-0.5">
+              {comboComponents.map((comp, idx) => (
+                <li key={idx} className="truncate">
+                  {comp}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Link xem chi tiết sản phẩm */}
+        <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+          <Link
+            to={detailPath}
+            className="inline-flex items-center gap-1 text-[11px] uppercase tracking-[0.12em] font-semibold text-[#8C6D46] hover:text-[#171614] transition-colors"
+          >
+            <span>Xem chi tiết sản phẩm</span>
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+          <span className="inline-flex items-center gap-1 text-[10px] text-[#78736A]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#245C42]" aria-hidden="true" />
+            <span>Chính hãng AquaSuite Showroom</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 /**
  * Trang Kết quả đặt hàng & Thanh toán PayOS trực tuyến (UC-18) theo thẩm mỹ Quiet-Luxury Showroom.
@@ -40,6 +236,19 @@ export function CheckoutResultPage() {
   } = useGetOnlineOrderDetailQuery(orderId, {
     skip: !isAuthenticated || !orderId,
   })
+
+  const { data: catalogItems = [] } = useGetSalesCatalogItemsQuery()
+
+  const catalogByKey = useMemo(() => {
+    const map = new Map<string, CatalogItemOption>()
+    for (const entry of catalogItems) {
+      map.set(entry.variantId, entry)
+      if (entry.sku) {
+        map.set(entry.sku.toLowerCase(), entry)
+      }
+    }
+    return map
+  }, [catalogItems])
 
   const {
     isVerifyingPayos,
@@ -230,34 +439,37 @@ export function CheckoutResultPage() {
       {/* Chi tiết sản phẩm & Thông tin giao nhận */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <div className="lg:col-span-7 border border-[#E6E2DA] bg-white p-6 space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-[#E6E2DA]">
-            <Package className="h-4 w-4 text-[#8C6D46]" />
-            <h2 className="font-editorial text-lg font-normal text-[#171614]">
-              Chi tiết sản phẩm ({order.items.length})
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E6E2DA]">
+            <div className="flex items-center gap-2">
+              <Package className="h-4 w-4 text-[#8C6D46]" />
+              <h2 className="font-editorial text-lg font-normal text-[#171614]">
+                Chi tiết sản phẩm ({order.items.length})
+              </h2>
+            </div>
+            <span className="text-[11px] text-[#78736A]">
+              Tổng số lượng:{' '}
+              <strong className="text-[#171614] tabular-nums">
+                {order.items.reduce((sum, it) => sum + it.quantity, 0)}
+              </strong>{' '}
+              sản phẩm &middot; Bấm vào sản phẩm để xem chi tiết
+            </span>
           </div>
 
           <div className="divide-y divide-[#E6E2DA]">
-            {order.items.map((item) => (
-              <div key={item.orderItemId} className="py-3.5 flex items-start justify-between gap-4 text-xs">
-                <div className="space-y-0.5">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="font-medium text-[#171614]">{item.productName}</p>
-                    {item.comboId && (
-                      <span className="border border-[#D6D1C7] bg-[#FAF9F6] px-1.5 py-0.5 text-[9px] uppercase tracking-[0.12em] font-semibold text-[#8C6D46]">
-                        Combo
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-[#78736A]">
-                    {item.variantName} &middot; <span className="font-mono">SKU: {item.sku}</span> &middot; SL: {item.quantity} &times; {formatVnd(item.unitPrice)}
-                  </p>
-                </div>
-                <div className="font-semibold text-[#171614] tabular-nums whitespace-nowrap">
-                  {formatVnd(item.lineTotal)}
-                </div>
-              </div>
-            ))}
+            {order.items.map((item) => {
+              const matchedCatalog =
+                (item.comboId ? catalogByKey.get(item.comboId) : undefined) ??
+                (item.variantId ? catalogByKey.get(item.variantId) : undefined) ??
+                (item.sku ? catalogByKey.get(item.sku.toLowerCase()) : undefined)
+
+              return (
+                <OrderProductRow
+                  key={item.orderItemId}
+                  item={item}
+                  catalogItem={matchedCatalog}
+                />
+              )
+            })}
           </div>
         </div>
 
@@ -268,13 +480,32 @@ export function CheckoutResultPage() {
             </h2>
           </div>
 
-          <div className="space-y-2.5 text-[#57534E]">
-            <p>
-              <span className="text-[11px] uppercase tracking-[0.12em] font-semibold text-[#171614] block">
-                Địa chỉ nhận hàng
+          <div className="space-y-3 text-[#57534E]">
+            <div className="grid grid-cols-2 gap-3 border border-[#E6E2DA] bg-[#FAF9F6] p-3">
+              <div>
+                <span className="text-[10px] uppercase tracking-[0.12em] text-[#78736A] block">
+                  Mã đơn hàng
+                </span>
+                <span className="font-mono font-semibold text-[#171614]">{order.orderCode}</span>
+              </div>
+              <div>
+                <span className="text-[10px] uppercase tracking-[0.12em] text-[#78736A] block">
+                  Thời gian đặt
+                </span>
+                <span className="inline-flex items-center gap-1 font-medium text-[#171614] tabular-nums">
+                  <Calendar className="h-3 w-3 text-[#8C6D46]" aria-hidden="true" />
+                  <span>{formatDateTime(order.createdAt)}</span>
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <span className="text-[11px] uppercase tracking-[0.12em] font-semibold text-[#171614] flex items-center gap-1.5 mb-0.5">
+                <MapPin className="h-3.5 w-3.5 text-[#8C6D46]" aria-hidden="true" />
+                <span>Địa chỉ nhận hàng</span>
               </span>
-              {order.deliveryAddress}
-            </p>
+              <p className="leading-relaxed text-[#57534E]">{order.deliveryAddress}</p>
+            </div>
             {order.deliverySchedule && (
               <p>
                 <span className="text-[11px] uppercase tracking-[0.12em] font-semibold text-[#171614] block">
@@ -301,7 +532,7 @@ export function CheckoutResultPage() {
 
           <div className="border-t border-[#E6E2DA] pt-4 space-y-2">
             <div className="flex justify-between text-[#57534E]">
-              <span>Tạm tính</span>
+              <span>Tạm tính ({order.items.length} dòng sản phẩm)</span>
               <span className="tabular-nums font-medium text-[#171614]">{formatVnd(order.subtotal)}</span>
             </div>
             <div className="flex justify-between text-[#57534E]">
@@ -316,6 +547,22 @@ export function CheckoutResultPage() {
                 {formatVnd(order.totalAmount)}
               </span>
             </div>
+          </div>
+
+          <div className="pt-2 border-t border-[#E6E2DA] flex flex-wrap items-center gap-2.5">
+            <Link
+              to="/profile"
+              className="flex-1 h-9 inline-flex items-center justify-center gap-1.5 border border-[#171614] bg-[#171614] px-4 text-[11px] uppercase tracking-[0.14em] font-semibold text-[#FAF9F6] hover:bg-[#2A2825] transition-colors whitespace-nowrap"
+            >
+              <span>Quản lý đơn hàng của tôi</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/storefront#catalog"
+              className="h-9 inline-flex items-center justify-center gap-1.5 border border-[#D6D1C7] bg-[#FAF9F6] px-3.5 text-[11px] uppercase tracking-[0.12em] font-semibold text-[#171614] hover:border-[#171614] transition-colors whitespace-nowrap"
+            >
+              <span>Mua thêm</span>
+            </Link>
           </div>
         </div>
       </div>
