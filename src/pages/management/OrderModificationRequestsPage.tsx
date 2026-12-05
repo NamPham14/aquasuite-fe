@@ -19,11 +19,13 @@ import {
   useSendOrderModificationResultEmailMutation,
 } from '../../features/sales/api/orderModificationRequestApi.ts'
 import {
+  useGetElectronicInvoiceNoticesByModificationRequestQuery,
   useGetOrderInvoicesQuery,
   useGetOrderPaymentSummaryQuery,
   useGetSalesOrderByIdQuery,
   useGetSalesOrdersQuery,
 } from '../../features/sales/api/salesOrderApi.ts'
+import { AccountingDocumentViewButton } from '../../features/finance/components/AccountingFileUploadField.tsx'
 import { useGetDeliveriesQuery } from '../../features/fulfillment/api/deliveryApi.ts'
 import { useGetPaymentVoucherByRefundQuery } from '../../features/finance/api/paymentVoucherApi.ts'
 import { deliveryStatuses } from '../../features/fulfillment/types/delivery.types.ts'
@@ -169,6 +171,9 @@ function OrderModificationRequestDetail({ requestId }: { requestId: string }) {
   const refundVoucherQuery = useGetPaymentVoucherByRefundQuery(request?.refundTransactionId ?? '', {
     skip: !request?.refundTransactionId,
   })
+  const errorNoticesQuery = useGetElectronicInvoiceNoticesByModificationRequestQuery(request?.id ?? '', {
+    skip: !request?.id,
+  })
   const [decision, setDecision] = useState<'approve' | 'reject' | null>(null)
   const [recordTax, setRecordTax] = useState(false)
   const [sendEmail, { isLoading: isSendingEmail }] = useSendOrderModificationResultEmailMutation()
@@ -185,9 +190,98 @@ function OrderModificationRequestDetail({ requestId }: { requestId: string }) {
   const deliveries = deliveriesQuery.data?.content ?? []
   const pendingReview = request.requestStatus === 'PENDING_REVIEW'
   const pendingTax = request.requestStatus === 'PENDING_CANCEL'
+  const errorNotices = errorNoticesQuery.data ?? []
+  const refundPaid = !request.refundTransactionId || refundVoucherQuery.data?.status === 'PAID'
+  const hasComplianceNotice = errorNotices.length > 0
+  const showGuidedStepper = request.requestType !== 'ADDRESS_CHANGE' && (pendingTax || request.requestStatus === 'APPROVED')
 
   return <main className="mx-auto w-full max-w-[1260px] space-y-4 pb-12">
     <header className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm"><button type="button" className={`${secondaryButton} mb-3`} onClick={() => navigate('/app/order-modification-requests')}><ChevronLeft className="h-4 w-4" />Danh sách yêu cầu</button><div className="flex flex-wrap items-start justify-between gap-3"><div><nav className="mb-1 text-xs text-slate-500">Bán hàng <span className="mx-1 text-slate-300">/</span> Yêu cầu đổi / hủy đơn <span className="mx-1 text-slate-300">/</span><span className="font-semibold text-sky-700">Chi tiết</span></nav><h1 className="text-xl font-extrabold text-slate-900">Chi tiết yêu cầu {shortId(request.id)}</h1><p className="mt-1 text-sm text-slate-500">{TYPE_LABEL[request.requestType]} · gửi {dateTime(request.createdAt)}</p></div><span className={`rounded-full px-3 py-1.5 text-xs font-bold ring-1 ${statusClass(request.requestStatus)}`}>{STATUS_LABEL[request.requestStatus]}</span></div></header>
+
+    {showGuidedStepper && (
+      <section aria-label="Tiến độ xử lý kế toán" className="rounded-xl border border-aqs-border bg-aqs-surface p-4 shadow-sm">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-aqs-ink">Lộ trình xử lý kế toán (3 bước khép kín)</h2>
+          <span className="text-xs text-aqs-ink-faint">Thực hiện lần lượt từ Bước 1 đến Bước 3 để hoàn tất yêu cầu</span>
+        </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          {/* Bước 1: Hoàn tiền khách (UC-26) */}
+          <div className={`rounded-lg border p-3 ${refundPaid ? 'border-emerald-200 bg-emerald-50/50' : 'border-amber-200 bg-amber-50/60'}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-aqs-ink">Bước 1 · Chi hoàn tiền (UC-26)</span>
+              <StatusBadge tone={refundPaid ? 'positive' : 'warning'}>
+                {!request.refundTransactionId ? 'Không phát sinh' : refundPaid ? 'Đã thực chi' : 'Chờ chi tiền'}
+              </StatusBadge>
+            </div>
+            <p className="mt-1.5 text-xs text-aqs-ink-muted">
+              {!request.refundTransactionId
+                ? 'Yêu cầu này không phát sinh khoản tiền cần hoàn lại khách.'
+                : refundVoucherQuery.data
+                  ? `Phiếu ${refundVoucherQuery.data.voucherCode} · ${money(refundVoucherQuery.data.amount)}`
+                  : 'Chưa lập phiếu chi hoàn tiền. Lập & xác nhận PAID để mở khóa Bước 3.'}
+            </p>
+            {request.refundTransactionId && !refundPaid && (
+              <div className="mt-2">
+                <Link to="/app/payment-vouchers" className="inline-flex items-center gap-1 text-xs font-semibold text-aqs-accent hover:underline">
+                  <Wallet className="h-3.5 w-3.5" />Đi tới Phiếu chi &amp; Hoàn tiền →
+                </Link>
+              </div>
+            )}
+          </div>
+
+          {/* Bước 2: HĐĐT Điều chỉnh / Thay thế & Biên bản thỏa thuận (UC-28) */}
+          <div className={`rounded-lg border p-3 ${hasComplianceNotice || request.resultingInvoiceId ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/60'}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-aqs-ink">Bước 2 · HĐĐT &amp; Biên bản (UC-28)</span>
+              <StatusBadge tone={hasComplianceNotice || request.resultingInvoiceId ? 'positive' : 'neutral'}>
+                {hasComplianceNotice ? `${errorNotices.length} chứng từ` : request.resultingInvoiceId ? 'Đã gắn HĐ mới' : 'Chờ xử lý HĐĐT'}
+              </StatusBadge>
+            </div>
+            {hasComplianceNotice ? (
+              <div className="mt-1.5 space-y-1 text-xs text-aqs-ink-muted">
+                {errorNotices.map((notice) => (
+                  <div key={notice.noticeId} className="flex flex-wrap items-center gap-1.5">
+                    <CodeChip>{notice.noticeCode}</CodeChip>
+                    {notice.agreementDocNo && (
+                      <span>BB: <strong className="text-aqs-ink">{notice.agreementDocNo}</strong></span>
+                    )}
+                    {notice.agreementFileUrl && (
+                      <AccountingDocumentViewButton fileUrl={notice.agreementFileUrl} label="Xem BB" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-1.5 text-xs text-aqs-ink-muted">
+                Lập Biên bản thỏa thuận &amp; Hóa đơn Điều chỉnh / Thay thế tại màn hình HĐĐT (theo NĐ 70/2025).
+              </p>
+            )}
+            <div className="mt-2">
+              <Link to="/app/invoices" className="inline-flex items-center gap-1 text-xs font-semibold text-aqs-accent hover:underline">
+                <FileText className="h-3.5 w-3.5" />Mở Hóa đơn &amp; HĐ điện tử →
+              </Link>
+            </div>
+          </div>
+
+          {/* Bước 3: Chốt kết quả thuế & Gửi khách */}
+          <div className={`rounded-lg border p-3 ${request.requestStatus === 'APPROVED' ? 'border-emerald-200 bg-emerald-50/50' : refundPaid ? 'border-sky-200 bg-sky-50/50' : 'border-slate-200 bg-slate-50/60'}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-aqs-ink">Bước 3 · Chốt kết quả &amp; Gửi khách</span>
+              <StatusBadge tone={request.requestStatus === 'APPROVED' ? 'positive' : refundPaid ? 'accent' : 'neutral'}>
+                {request.requestStatus === 'APPROVED' ? 'Hoàn tất' : refundPaid ? 'Sẵn sàng chốt' : 'Đang khóa chờ Bước 1'}
+              </StatusBadge>
+            </div>
+            <p className="mt-1.5 text-xs text-aqs-ink-muted">
+              {request.requestStatus === 'APPROVED'
+                ? `Mã tra cứu thuế: ${request.taxResultReference || 'Đã hoàn tất'}.`
+                : refundPaid
+                  ? 'Đã đủ điều kiện! Kế toán bấm "Ghi kết quả hóa đơn" bên dưới để đóng yêu cầu.'
+                  : 'Hệ thống tự mở khóa ngay sau khi phiếu chi hoàn tiền ở Bước 1 chuyển sang PAID.'}
+            </p>
+          </div>
+        </div>
+      </section>
+    )}
 
     <section className="grid gap-4 xl:grid-cols-2">
       <Panel title="Đơn hàng & khách hàng"><dl className="grid gap-3 sm:grid-cols-2"><Info label="Mã đơn" value={order?.orderCode ?? shortId(request.orderId)} link={`/app/orders/${request.orderId}`} /><Info label="Khách hàng" value={order?.customerName ?? shortId(request.customerId)} /><Info label="Trạng thái đơn" value={order?.orderStatus ?? 'Đang tải…'} /><Info label="Tình trạng thanh toán" value={paymentsQuery.data ? `${paymentsQuery.data.paymentStatus} · đã xác minh ${money(paymentsQuery.data.verifiedPaid)}` : 'Đang tải…'} /><Info label="Tổng giá trị đơn" value={order ? money(order.totalAmount) : 'Đang tải…'} /><Info label="Báo giá nguồn" value={order?.quotationCode ?? 'Không có'} link={order?.quotationId ? `/app/quotations/${order.quotationId}` : undefined} /><Info label="Địa chỉ giao hiện tại" value={order?.deliveryAddress ?? '—'} wide /></dl></Panel>

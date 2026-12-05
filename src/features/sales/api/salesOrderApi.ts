@@ -449,6 +449,12 @@ export const salesOrderApi = baseApi.injectEndpoints({
       transformResponse: (res: any) => res?.data ?? res,
       providesTags: (_res, _err, invoiceId) => [{ type: 'EInvoiceCompliance', id: invoiceId }],
     }),
+
+    getElectronicInvoiceNoticesByModificationRequest: builder.query<EInvoiceErrorNoticeResponse[], string>({
+      query: (requestId) => `/sales/invoices/error-notices/by-modification-request/${requestId}`,
+      transformResponse: (res: any) => res?.data ?? res ?? [],
+      providesTags: (_res, _err, requestId) => [{ type: 'EInvoiceCompliance', id: `MOD-${requestId}` }],
+    }),
   }),
 })
 
@@ -478,4 +484,5 @@ export const {
   useSubmitNotice04SsMutation,
   useAdjustOrReplaceElectronicInvoiceMutation,
   useGetElectronicInvoiceHistoryQuery,
+  useGetElectronicInvoiceNoticesByModificationRequestQuery,
 } = salesOrderApi

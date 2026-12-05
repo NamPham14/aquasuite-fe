@@ -112,6 +112,7 @@ export function AccountsPayablePage() {
   const [profileTarget, setProfileTarget] = useState<SupplierPayableSummaryResponse | null>(null)
   const [proposeTarget, setProposeTarget] = useState<SupplierPayableSummaryResponse | null>(null)
   const [createInvoiceOpen, setCreateInvoiceOpen] = useState(false)
+  const [prefillCandidate, setPrefillCandidate] = useState<PoMatchingCandidateResponse | null>(null)
   const [detailInvoiceId, setDetailInvoiceId] = useState<string | null>(null)
 
   // Queries
@@ -145,10 +146,20 @@ export function AccountsPayablePage() {
   })
 
   const [exportReconciliationPdf, pdfState] = useLazyExportSupplierReconciliationPdfQuery()
+  const pendingPoCandidatesQuery = useGetPoMatchingCandidatesQuery(undefined)
 
   const suppliers = useMemo(() => suppliersQuery.data?.items ?? [], [suppliersQuery.data])
   const supplierOptions = useMemo(() => allSupplierOptionsQuery.data?.items ?? [], [allSupplierOptionsQuery.data])
   const invoices = useMemo(() => invoicesQuery.data?.items ?? [], [invoicesQuery.data])
+  const awaitingInvoicePos = useMemo(
+    () =>
+      (pendingPoCandidatesQuery.data ?? []).filter(
+        (po) =>
+          po.confirmedGrns.length > 0 &&
+          po.items.some((item) => item.remainingToInvoiceQty > 0),
+      ),
+    [pendingPoCandidatesQuery.data],
+  )
 
   // KPI Aggregates computed from all suppliers snapshot
   const kpis = useMemo(() => {
@@ -613,6 +624,59 @@ export function AccountsPayablePage() {
       {/* TAB 2: Hóa đơn đầu vào & Đối chiếu 3 chiều */}
       {tab === 'invoices' && (
         <>
+          {awaitingInvoicePos.length > 0 && (
+            <section
+              aria-label="Đơn mua hàng đã nhập kho chờ hóa đơn NCC"
+              className="rounded-card border border-aqs-accent-border bg-aqs-accent-soft/50 p-4"
+            >
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-aqs-ink">
+                    PO đã nhập kho chờ nhận Hóa đơn NCC ({awaitingInvoicePos.length})
+                  </h2>
+                  <p className="text-xs text-aqs-ink-muted">
+                    Các đơn mua hàng đã có phiếu nhập kho (GRN) xác nhận nhưng chưa lên đủ hóa đơn đầu vào. Bấm để mở form điền sẵn 3 chiều.
+                  </p>
+                </div>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {awaitingInvoicePos.slice(0, 6).map((po) => {
+                  const unlinkedGrns = po.confirmedGrns.filter((g) => !g.alreadyLinkedToInvoice).length
+                  return (
+                    <div
+                      key={po.purchaseOrderId}
+                      className="flex items-center justify-between gap-3 rounded-control border border-aqs-border bg-aqs-surface px-3 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <CodeChip>{po.poCode}</CodeChip>
+                          <StatusBadge tone="warning">
+                            {unlinkedGrns > 0 ? `${unlinkedGrns} GRN mới` : `${po.confirmedGrns.length} GRN`}
+                          </StatusBadge>
+                        </div>
+                        <p className="mt-1 truncate text-xs font-medium text-aqs-ink">
+                          {po.supplierName ?? po.supplierCode ?? 'Nhà cung cấp'}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="sm"
+                        icon={<FilePlus2 />}
+                        onClick={() => {
+                          setPrefillCandidate(po)
+                          setCreateInvoiceOpen(true)
+                        }}
+                      >
+                        Nhập HĐ
+                      </Button>
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          )}
+
           <ManagementFilterCard
             headingId="ap-inv-filter"
             title="Lọc Hóa đơn đầu vào & Trạng thái đối chiếu 3 chiều"
@@ -806,9 +870,14 @@ export function AccountsPayablePage() {
       {createInvoiceOpen && (
         <CreateSupplierInvoiceModal
           suppliers={supplierOptions}
-          onClose={() => setCreateInvoiceOpen(false)}
+          initialCandidate={prefillCandidate}
+          onClose={() => {
+            setCreateInvoiceOpen(false)
+            setPrefillCandidate(null)
+          }}
           onCreated={(invoiceId) => {
             setCreateInvoiceOpen(false)
+            setPrefillCandidate(null)
             setTab('invoices')
             setDetailInvoiceId(invoiceId)
           }}
@@ -1338,16 +1407,22 @@ interface InvoiceLineDraft {
 
 function CreateSupplierInvoiceModal({
   suppliers,
+  initialCandidate,
   onClose,
   onCreated,
 }: {
   suppliers: SupplierPayableSummaryResponse[]
+  initialCandidate?: PoMatchingCandidateResponse | null
   onClose: () => void
   onCreated: (invoiceId: string) => void
 }) {
-  const [supplierId, setSupplierId] = useState('')
-  const [purchaseOrderId, setPurchaseOrderId] = useState('')
-  const [selectedGrnIds, setSelectedGrnIds] = useState<string[]>([])
+  const [supplierId, setSupplierId] = useState(initialCandidate?.supplierId ?? '')
+  const [purchaseOrderId, setPurchaseOrderId] = useState(initialCandidate?.purchaseOrderId ?? '')
+  const [selectedGrnIds, setSelectedGrnIds] = useState<string[]>(() => {
+    if (!initialCandidate) return []
+    const preferred = initialCandidate.confirmedGrns.filter((g) => !g.alreadyLinkedToInvoice)
+    return (preferred.length > 0 ? preferred : initialCandidate.confirmedGrns).map((g) => g.goodsReceiptId)
+  })
   const [supplierInvoiceNo, setSupplierInvoiceNo] = useState('')
   const [invoiceSymbol, setInvoiceSymbol] = useState('')
   const [invoiceDate, setInvoiceDate] = useState(() => new Date().toISOString().slice(0, 10))
@@ -1356,7 +1431,21 @@ function CreateSupplierInvoiceModal({
   const [landedCostAmount, setLandedCostAmount] = useState('0')
   const [attachmentUrl, setAttachmentUrl] = useState('')
   const [note, setNote] = useState('')
-  const [lines, setLines] = useState<InvoiceLineDraft[]>([])
+  const [lines, setLines] = useState<InvoiceLineDraft[]>(() => {
+    if (!initialCandidate) return []
+    return initialCandidate.items.map((item, idx) => ({
+      key: `${item.purchaseOrderItemId}-${idx}`,
+      purchaseOrderItemId: item.purchaseOrderItemId,
+      variantId: item.variantId,
+      sku: item.sku,
+      productName: item.productName,
+      unit: item.unit ?? '',
+      invoicedQty: String(item.remainingToInvoiceQty > 0 ? item.remainingToInvoiceQty : item.quantityOrdered),
+      invoicedUnitCost: String(item.unitCost),
+      discountAmount: '0',
+      vatRate: '0',
+    }))
+  })
   const [issues, setIssues] = useState<ValidationIssue[]>([])
 
   const poCandidatesQuery = useGetPoMatchingCandidatesQuery(supplierId || undefined, {

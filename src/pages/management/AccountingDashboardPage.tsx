@@ -130,7 +130,8 @@ export function AccountingDashboardPage() {
     () => (user?.roles ?? []).map((r) => r.replace(/^ROLE_/, '').toUpperCase()),
     [user?.roles],
   )
-  const canView = roles.includes('ACCOUNTANT') || roles.includes('SHOP_OWNER')
+  const isAccountant = roles.includes('ACCOUNTANT')
+  const canView = isAccountant || roles.includes('SHOP_OWNER')
 
   const initialRange = useMemo(() => computePresetRange('THIS_MONTH'), [])
   const [preset, setPreset] = useState<PeriodPreset>('THIS_MONTH')
@@ -302,6 +303,56 @@ export function AccountingDashboardPage() {
         <AccountingTaskCenterPage embedded />
       ) : (
         <>
+      {/* Thanh thao tác nhanh theo quy trình kế toán */}
+      <section
+        aria-label="Lối tắt quy trình kế toán"
+        className="flex flex-wrap items-center gap-2 rounded-card border border-aqs-border bg-aqs-surface px-4 py-3"
+      >
+        <span className="mr-1 text-xs font-bold uppercase tracking-wide text-aqs-ink-faint">
+          Quy trình nhanh:
+        </span>
+        {isAccountant && (
+          <>
+            <Link
+              to="/app/payment-verifications"
+              className="inline-flex items-center gap-1.5 rounded-chip border border-aqs-border bg-aqs-surface-subtle px-2.5 py-1 text-xs font-semibold text-aqs-ink transition-colors hover:border-aqs-accent hover:text-aqs-accent"
+            >
+              1. Xác minh CK
+            </Link>
+            <Link
+              to="/app/payment-allocations"
+              className="inline-flex items-center gap-1.5 rounded-chip border border-aqs-border bg-aqs-surface-subtle px-2.5 py-1 text-xs font-semibold text-aqs-ink transition-colors hover:border-aqs-accent hover:text-aqs-accent"
+            >
+              2. Phân bổ &amp; 01-TT
+            </Link>
+          </>
+        )}
+        <Link
+          to="/app/payment-vouchers"
+          className="inline-flex items-center gap-1.5 rounded-chip border border-aqs-border bg-aqs-surface-subtle px-2.5 py-1 text-xs font-semibold text-aqs-ink transition-colors hover:border-aqs-accent hover:text-aqs-accent"
+        >
+          3. Phiếu chi &amp; Sổ quỹ
+        </Link>
+        <Link
+          to="/app/accounts-payable"
+          className="inline-flex items-center gap-1.5 rounded-chip border border-aqs-border bg-aqs-surface-subtle px-2.5 py-1 text-xs font-semibold text-aqs-ink transition-colors hover:border-aqs-accent hover:text-aqs-accent"
+        >
+          4. Công nợ NCC &amp; 3-Way
+        </Link>
+        <Link
+          to="/app/invoices"
+          className="inline-flex items-center gap-1.5 rounded-chip border border-aqs-border bg-aqs-surface-subtle px-2.5 py-1 text-xs font-semibold text-aqs-ink transition-colors hover:border-aqs-accent hover:text-aqs-accent"
+        >
+          5. Hóa đơn &amp; HĐĐT
+        </Link>
+        <Link
+          to="/app/financial-reports"
+          className="inline-flex items-center gap-1.5 rounded-chip border border-aqs-border bg-aqs-surface-subtle px-2.5 py-1 text-xs font-semibold text-aqs-ink transition-colors hover:border-aqs-accent hover:text-aqs-accent"
+        >
+          6. Báo cáo B02-DNN
+        </Link>
+      </section>
+
       {/* Bộ lọc kỳ & quỹ */}
       <ManagementFilterCard
         headingId={filterHeadingId}

@@ -687,18 +687,20 @@ export function SalesInvoicesPage() {
                   variant="primary"
                   size="sm"
                   icon={<Send />}
+                  title="Phát hành hóa đơn điện tử qua cổng tích hợp hoặc Sandbox nội bộ"
                   onClick={() => openIssueAdapterModal(row)}
                 >
                   Phát hành HĐĐT
                 </Button>
                 <Button
                   type="button"
-                  variant="secondary"
+                  variant="quiet"
                   size="sm"
                   icon={<Link2 />}
+                  title="Chỉ dùng khi đã xuất HĐĐT ở phần mềm bên ngoài và cần gắn lại mã vào hệ thống"
                   onClick={() => openLinkModal(row)}
                 >
-                  Gắn mã thủ công
+                  Gắn mã ngoài
                 </Button>
               </>
             )}
@@ -755,9 +757,13 @@ export function SalesInvoicesPage() {
         }
       />
 
-      {!isAccountant && (
+      {!isAccountant ? (
         <Notice tone="info">
-          Bạn đang xem với vai trò Chủ cửa hàng (chỉ đọc & gửi email thông báo). Thao tác phát hành, gắn mã hoặc xử lý sai sót HĐĐT chỉ dành cho Kế toán.
+          Bạn đang xem với vai trò Chủ cửa hàng (chỉ đọc &amp; gửi email thông báo). Thao tác phát hành, gắn mã hoặc xử lý sai sót HĐĐT chỉ dành cho Kế toán.
+        </Notice>
+      ) : (
+        <Notice tone="info">
+          Hướng dẫn nhanh: dùng <strong>Phát hành HĐĐT</strong> để ký phát hành trực tiếp qua cổng tích hợp/Sandbox; chỉ dùng <strong>Gắn mã ngoài</strong> nếu bạn đã xuất hóa đơn trên phần mềm khác. Hóa đơn đã ký số không thể hủy theo NĐ 70/2025/NĐ-CP.
         </Notice>
       )}
 

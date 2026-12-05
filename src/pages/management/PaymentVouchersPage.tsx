@@ -1184,6 +1184,7 @@ export function PaymentVouchersPage() {
         <VoucherFormModal
           prefill={formPrefill}
           activeCashAccounts={activeCashAccounts}
+          isShopOwner={isShopOwner}
           onClose={() => setFormPrefill(null)}
           onSaved={(saved) => {
             setFormPrefill(null)
@@ -1228,11 +1229,13 @@ export function PaymentVouchersPage() {
 function VoucherFormModal({
   prefill,
   activeCashAccounts,
+  isShopOwner,
   onClose,
   onSaved,
 }: {
   prefill: VoucherFormPrefill
   activeCashAccounts: CashAccountResponse[]
+  isShopOwner: boolean
   onClose: () => void
   onSaved: (voucher: PaymentVoucherDetailResponse) => void
 }) {
@@ -1255,11 +1258,19 @@ function VoucherFormModal({
   const [attachedDocCount, setAttachedDocCount] = useState(prefill.attachedDocCount)
   const [attachedDocRefs, setAttachedDocRefs] = useState(prefill.attachedDocRefs)
   const [submitImmediately, setSubmitImmediately] = useState(true)
+  const [approveAndPayNow, setApproveAndPayNow] = useState(false)
+  const [instantBankRef, setInstantBankRef] = useState('')
   const [issues, setIssues] = useState<ValidationIssue[]>([])
 
   const [createVoucher, createState] = useCreatePaymentVoucherMutation()
   const [updateVoucher, updateState] = useUpdatePaymentVoucherMutation()
-  const saving = createState.isLoading || updateState.isLoading
+  const [approveVoucher, approveState] = useApprovePaymentVoucherMutation()
+  const [confirmPaid, confirmPaidState] = useConfirmPaymentVoucherPaidMutation()
+  const saving =
+    createState.isLoading ||
+    updateState.isLoading ||
+    approveState.isLoading ||
+    confirmPaidState.isLoading
 
   const isRefundLocked = Boolean(prefill.linkedRefundTransactionId)
   const isInternalTransfer = voucherCategory === 'INTERNAL_TRANSFER'
@@ -1351,16 +1362,31 @@ function VoucherFormModal({
         toast.success('Đã cập nhật phiếu chi nháp.', { className: OPERATIONAL_TOAST_CLASS })
         onSaved(res)
       } else {
-        const res = await createVoucher({
+        const created = await createVoucher({
           ...payload,
           idempotencyKey,
-          submitImmediately,
+          submitImmediately: submitImmediately || (isShopOwner && approveAndPayNow),
         }).unwrap()
-        toast.success(
-          submitImmediately ? 'Đã lập và trình duyệt phiếu chi.' : 'Đã lưu nháp phiếu chi.',
-          { className: OPERATIONAL_TOAST_CLASS },
-        )
-        onSaved(res)
+        if (isShopOwner && approveAndPayNow) {
+          await approveVoucher(created.voucherId).unwrap()
+          const paid = await confirmPaid({
+            id: created.voucherId,
+            body: {
+              bankReferenceNo: instantBankRef.trim() || undefined,
+              paidDate: voucherDate || undefined,
+            },
+          }).unwrap()
+          toast.success('Đã tạo, duyệt và xác nhận thực chi phiếu chi thành công.', {
+            className: OPERATIONAL_TOAST_CLASS,
+          })
+          onSaved(paid)
+        } else {
+          toast.success(
+            submitImmediately ? 'Đã lập và trình duyệt phiếu chi.' : 'Đã lưu nháp phiếu chi.',
+            { className: OPERATIONAL_TOAST_CLASS },
+          )
+          onSaved(created)
+        }
       }
     } catch (err) {
       toast.error(normalizeApiError(err).message, { className: OPERATIONAL_TOAST_CLASS })
@@ -1379,7 +1405,15 @@ function VoucherFormModal({
         onClose={onClose}
         closeDisabled={saving}
         submitLoading={saving}
-        submitLabel={prefill.mode === 'edit' ? 'Lưu thay đổi' : submitImmediately ? 'Tạo & Trình duyệt' : 'Lưu nháp'}
+        submitLabel={
+          prefill.mode === 'edit'
+            ? 'Lưu thay đổi'
+            : isShopOwner && approveAndPayNow
+              ? 'Tạo & Xác nhận chi ngay'
+              : submitImmediately
+                ? 'Tạo & Trình duyệt'
+                : 'Lưu nháp'
+        }
       >
         <ValidationSummary issues={issues} />
 
@@ -1607,17 +1641,47 @@ function VoucherFormModal({
           </label>
 
           {prefill.mode === 'create' && (
-            <label className="inline-flex cursor-pointer items-center gap-2 font-medium text-aqs-ink">
-              <input
-                type="checkbox"
-                checked={submitImmediately}
-                onChange={(e) => setSubmitImmediately(e.target.checked)}
-                className="h-4 w-4 accent-aqs-accent"
-              />
-              Trình duyệt ngay sau khi tạo
-            </label>
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="inline-flex cursor-pointer items-center gap-2 font-medium text-aqs-ink">
+                <input
+                  type="checkbox"
+                  checked={submitImmediately || (isShopOwner && approveAndPayNow)}
+                  disabled={isShopOwner && approveAndPayNow}
+                  onChange={(e) => setSubmitImmediately(e.target.checked)}
+                  className="h-4 w-4 accent-aqs-accent"
+                />
+                Trình duyệt ngay sau khi tạo
+              </label>
+              {isShopOwner && (
+                <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-aqs-accent-hover">
+                  <input
+                    type="checkbox"
+                    checked={approveAndPayNow}
+                    onChange={(e) => {
+                      const next = e.target.checked
+                      setApproveAndPayNow(next)
+                      if (next) setSubmitImmediately(true)
+                    }}
+                    className="h-4 w-4 accent-aqs-accent"
+                  />
+                  Duyệt &amp; Xác nhận chi ngay (1 chạm · Owner)
+                </label>
+              )}
+            </div>
           )}
         </div>
+
+        {prefill.mode === 'create' && isShopOwner && approveAndPayNow && paymentMethod === 'BANK_TRANSFER' && (
+          <ManagementFormField id="vf-instantBankRef" label="Mã tham chiếu chuyển khoản ngân hàng (tùy chọn)">
+            <input
+              id="vf-instantBankRef"
+              value={instantBankRef}
+              onChange={(e) => setInstantBankRef(e.target.value)}
+              className={managementFieldClass}
+              placeholder="VD: FT2612059999..."
+            />
+          </ManagementFormField>
+        )}
       </ManagementForm>
     </ManagementDialog>
   )
