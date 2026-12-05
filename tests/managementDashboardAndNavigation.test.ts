@@ -255,14 +255,14 @@ test('Router Integration — Authenticated access to alias /dashboard redirects 
 
   assert.strictEqual(router.state.location.pathname, '/app/dashboard')
   assert.ok(container.innerHTML.includes('AquaSuite'))
-  assert.ok(container.innerHTML.includes('Chỉ số tổng quan kinh doanh'))
+  assert.ok(container.innerHTML.includes('Bảng điều khiển kinh doanh'))
 })
 
 test('Router Integration — Root path / redirects replace to /app/dashboard for authenticated user', async () => {
   const { router, container } = await renderAppWithRouter('/', true)
 
   assert.strictEqual(router.state.location.pathname, '/app/dashboard')
-  assert.ok(container.innerHTML.includes('Chỉ số tổng quan kinh doanh'))
+  assert.ok(container.innerHTML.includes('Bảng điều khiển kinh doanh'))
 })
 
 // ============================================================================
@@ -773,7 +773,7 @@ test('Finding M3 — Valid Session: Parameterized check for all other protected 
     { url: '/app/categories', expectedText: 'Quản lý Danh mục' },
     { url: '/app/brands', expectedText: 'Quản lý Thương hiệu' },
     { url: '/app/inventory', expectedText: 'Quản lý Tồn kho' },
-    { url: '/app/dashboard', expectedText: 'Chỉ số tổng quan kinh doanh' },
+    { url: '/app/dashboard', expectedText: 'Bảng điều khiển kinh doanh' },
     { url: '/app/system-info', expectedText: 'Hồ sơ cá nhân' },
   ]
 
@@ -894,46 +894,138 @@ test('Finding M3 — Invalid Session: Refresh failure during bootstrap clears st
 })
 
 // ============================================================================
-// Group 6: Dashboard Mock Data & Placeholder Disclaimers
+// Group 6: Owner Dashboard (GET /api/v1/dashboard/overview)
 // ============================================================================
 
-test('Dashboard Mockup — 4 KPI metrics have labels, values, units, and mockup badges', async () => {
-  const { container } = await renderAppWithRouter('/app/dashboard', true)
+const dashboardOverview = {
+  period: { from: '2026-11-01', to: '2026-11-03', previousFrom: '2026-10-29', previousTo: '2026-10-31' },
+  orders: { count: 12, value: 152_000_000, previousCount: 10, previousValue: 120_000_000 },
+  cash: { collected: 98_000_000, refunded: 3_000_000, net: 95_000_000, previousCollected: 0, previousRefunded: 0, previousNet: 0 },
+  invoicedRevenue: { value: 80_000_000, previousValue: 100_000_000 },
+  debt: { totalOutstanding: 846_350_000, overdueCustomerCount: 2, creditBlockedCustomerCount: 1 },
+  inventory: { lowStockCount: 4, outOfStockCount: 1 },
+  dailyTrend: [
+    { date: '2026-11-01', orderCount: 4, orderValue: 50_000_000, collected: 30_000_000 },
+    { date: '2026-11-02', orderCount: 5, orderValue: 62_000_000, collected: 40_000_000 },
+    { date: '2026-11-03', orderCount: 3, orderValue: 40_000_000, collected: 28_000_000 },
+  ],
+  pendingWork: {
+    ordersPendingConfirmation: 6, paymentsPendingVerification: 4, quotationsPendingApproval: 3,
+    orderModificationRequestsPending: 0, creditProfileRequestsPending: 1, warrantyTicketsOpen: 5,
+    deliveriesWithIssues: 2, purchaseOrdersAwaitingReceipt: 3, receiptsUnallocated: 0,
+  },
+  topOverdueCustomers: [
+    { customerId: 'cus-1', customerCode: 'KH-0142', customerName: 'Công ty Xây dựng Phú Mỹ', customerType: 'CONTRACTOR',
+      outstandingBalance: 212_400_000, overdueBalance: 96_800_000, nearestDueDate: '2026-10-28', debtStatus: 'CREDIT_BLOCKED' },
+  ],
+  lowStockItems: [
+    { variantId: 'var-1', sku: 'TOTO-CS886-W', productName: 'Bồn cầu TOTO CS886', variantName: 'Trắng', warehouseCode: 'KHO-HN',
+      availableQty: 0, minimumQty: 4, stockStatus: 'OUT_OF_STOCK' },
+  ],
+}
 
-  assert.ok(container.innerHTML.includes('Tổng doanh thu'))
-  assert.ok(container.innerHTML.includes('128.500.000 ₫'))
+function installDashboardFetchMock(response: { status: number; body: unknown } = {
+  status: 200,
+  body: { success: true, code: 'SUCCESS', message: 'Thành công', data: dashboardOverview, timestamp: new Date().toISOString() },
+}) {
+  const originalFetch = globalThis.fetch
+  const requests: Request[] = []
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(input, init)
+    requests.push(request)
+    if (new URL(request.url).pathname.endsWith('/dashboard/overview')) {
+      return new Response(JSON.stringify(response.body), { status: response.status, headers: { 'content-type': 'application/json' } })
+    }
+    return new Response(JSON.stringify({ success: true, code: 'SUCCESS', message: 'OK', data: null, timestamp: new Date().toISOString() }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    })
+  }
+  return { requests, restore: () => { globalThis.fetch = originalFetch } }
+}
 
-  assert.ok(container.innerHTML.includes('Tổng đơn hàng'))
-  assert.ok(container.innerHTML.includes('1.240'))
-  assert.ok(container.innerHTML.includes('đơn hàng'))
+async function settleDashboard() {
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)) })
+}
 
-  assert.ok(container.innerHTML.includes('Tổng sản phẩm'))
-  assert.ok(container.innerHTML.includes('350'))
-  assert.ok(container.innerHTML.includes('sản phẩm'))
+test('Owner Dashboard — loads overview for the current month and renders KPIs, queue and alerts from the API', async () => {
+  const mock = installDashboardFetchMock()
+  try {
+    const { container } = await renderAppWithRouter('/app/dashboard', true)
+    await settleDashboard()
 
-  assert.ok(container.innerHTML.includes('Sản phẩm sắp hết hàng'))
-  assert.ok(container.innerHTML.includes('12'))
+    const overviewRequest = mock.requests.find((r) => r.url.includes('/dashboard/overview'))
+    assert.ok(overviewRequest, 'Dashboard must call /dashboard/overview')
+    const params = new URL(overviewRequest.url).searchParams
+    assert.match(params.get('from') ?? '', /^\d{4}-\d{2}-01$/)
+    assert.match(params.get('to') ?? '', /^\d{4}-\d{2}-\d{2}$/)
 
-  assert.ok(container.innerHTML.includes('Dữ liệu mẫu / Minh họa'))
+    const text = container.textContent ?? ''
+    assert.ok(container.innerHTML.includes('Chỉ số tổng quan kinh doanh'))
+    assert.ok(text.includes('Đơn hàng'))
+    assert.ok(text.includes('+20% so với kỳ trước'))
+    assert.ok(text.includes('95 tr'))
+    assert.ok(text.includes('Kỳ trước chưa có số liệu'))
+    assert.ok(text.includes('−20% so với kỳ trước'))
+    assert.ok(text.includes('846,4 tr'))
+    assert.ok(text.includes('2 khách quá hạn'))
+    assert.ok(text.includes('1 hết hàng'))
+    assert.ok(text.includes('Việc cần xử lý'))
+    assert.ok(text.includes('Đơn online chờ xác nhận'))
+    assert.ok(text.includes('Công ty Xây dựng Phú Mỹ'))
+    assert.ok(text.includes('Bồn cầu TOTO CS886'))
+    assert.ok(!text.includes('Dữ liệu mẫu'))
+
+    assert.ok(container.querySelector('a[href="/app/customer-debts/cus-1"]'), 'Overdue customer links to debt detail')
+    assert.ok(container.querySelector('a[href="/app/order-modification-requests"]'))
+    assert.strictEqual(container.querySelector('a[href="/app/payment-verifications"]'), null,
+      'Accountant-only queue items show counts without links')
+    assert.ok(container.querySelector('svg[role="img"]'), 'Trend chart renders')
+  } finally {
+    mock.restore()
+  }
 })
 
-test('Dashboard Mockup — 2 Charts render accessible data representations', async () => {
-  const { container } = await renderAppWithRouter('/app/dashboard', true)
+test('Owner Dashboard — switching to table view shows every daily value', async () => {
+  const mock = installDashboardFetchMock()
+  try {
+    const { container } = await renderAppWithRouter('/app/dashboard', true)
+    await settleDashboard()
+    const tableButton = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Bảng') as HTMLButtonElement
+    assert.ok(tableButton)
+    await act(async () => { tableButton.click() })
+    const text = container.textContent ?? ''
+    assert.ok(text.includes('02/11/2026'))
+    assert.ok(text.includes('62.000.000'))
+  } finally {
+    mock.restore()
+  }
+})
 
-  // Chart 1: Monthly revenue with accessible table
-  assert.ok(container.innerHTML.includes('Biểu đồ doanh thu 6 tháng gần nhất'))
-  assert.ok(container.innerHTML.includes('Xem bảng số liệu chi tiết (Hỗ trợ trình đọc màn hình)'))
-  assert.ok(container.innerHTML.includes('95.000.000 ₫'))
-  assert.ok(container.innerHTML.includes('128.500.000 ₫'))
+test('Owner Dashboard — API failure shows a retryable error', async () => {
+  const mock = installDashboardFetchMock({
+    status: 500,
+    body: { success: false, code: 'SYS_001', message: 'Lỗi hệ thống', timestamp: new Date().toISOString() },
+  })
+  try {
+    const { container } = await renderAppWithRouter('/app/dashboard', true)
+    await settleDashboard()
+    assert.ok(container.textContent?.includes('Không tải được số liệu tổng quan'))
+  } finally {
+    mock.restore()
+  }
+})
 
-  // Chart 2: Inventory status non-color-dependent details
-  assert.ok(container.innerHTML.includes('Biểu đồ phân loại trạng thái tồn kho'))
-  assert.ok(container.innerHTML.includes('Còn hàng'))
-  assert.ok(container.innerHTML.includes('285'))
-  assert.ok(container.innerHTML.includes('81.4%'))
-  assert.ok(container.innerHTML.includes('Sắp hết hàng'))
-  assert.ok(container.innerHTML.includes('12'))
-  assert.ok(container.innerHTML.includes('3.4%'))
+test('Dashboard — non-owner roles see quick actions and never call the owner overview API', async () => {
+  const mock = installDashboardFetchMock()
+  try {
+    const { container } = await renderAppWithRouter('/app/dashboard', true, { roles: ['ACCOUNTANT'] })
+    await settleDashboard()
+    assert.ok(container.textContent?.includes('Xác minh thanh toán'))
+    assert.ok(!container.innerHTML.includes('Chỉ số tổng quan kinh doanh'))
+    assert.strictEqual(mock.requests.some((r) => r.url.includes('/dashboard/overview')), false)
+  } finally {
+    mock.restore()
+  }
 })
 
 const categoryRows = [
@@ -1243,7 +1335,7 @@ test('Dashboard — Redesigned according to Achromatic Ledger with clean Welcome
   // Welcome banner and actions
   assert.ok(container.innerHTML.includes('Xin chào, owner_live_test!'))
   assert.ok(container.innerHTML.includes('Bảng điều khiển kinh doanh'))
-  assert.ok(container.innerHTML.includes('Dữ liệu mẫu / Minh họa'))
+  assert.ok(!container.innerHTML.includes('Dữ liệu mẫu / Minh họa'))
 
   // Quick link to System Info exists in Dashboard
   assert.ok(container.textContent?.includes('Hồ sơ cá nhân'))

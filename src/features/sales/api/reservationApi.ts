@@ -55,9 +55,14 @@ export const reservationApi = baseApi.injectEndpoints({
         'Delivery',
       ],
     }),
+    reconcileReservation: builder.mutation<ReservationView, string>({
+      query: (orderId) => ({ url: `${reservationPath(orderId)}/reconcile`, method: 'POST' }),
+      transformResponse: unwrap<ReservationView>,
+      invalidatesTags: (_result, _error, orderId) => [{ type: 'SalesOrder', id: orderId }],
+    }),
   }),
 })
 export const {
   useReservationOrdersQuery, useReservationOrderQuery, useReservationQuery, useReservationReceiptsQuery,
-  useSubmitReservationMutation, useRetryReservationMutation,
+  useSubmitReservationMutation, useRetryReservationMutation, useReconcileReservationMutation,
 } = reservationApi

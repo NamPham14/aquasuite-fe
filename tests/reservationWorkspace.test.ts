@@ -166,3 +166,40 @@ test('accountant and cancelled orders retain readable stock/history without inel
     } finally { await app.cleanup() }
   }
 })
+
+test('stale scopeChanged view shows recovery banner instead of crashing and reconciles on click', async () => {
+  const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' })
+  Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true })
+  const originalFetch = globalThis.fetch
+  const data = fixture()
+  data.history.decisions = []
+  ;(data.view as any).scopeChanged = true
+  let reconciled = false
+  globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init)
+    const path = new URL(request.url).pathname
+    if (path.endsWith('/stock-reservations/reconcile') && request.method === 'POST') {
+      reconciled = true
+      ;(data.view as any).scopeChanged = false
+      return Response.json({ success: true, data: data.view })
+    }
+    const body = path.endsWith('/history') ? data.history : path.endsWith('/stock-reservations') ? data.view : []
+    return Response.json({ success: true, data: body })
+  }
+  const store = configureStore({ reducer: { api: baseApi.reducer, auth: () => ({ user: { id: 'viewer', roles: ['SALES_STAFF'] }, accessToken: null, sessionGeneration: 0 }) }, middleware: (defaults) => defaults().concat(baseApi.middleware) })
+  const root = createRoot(dom.window.document.getElementById('root')!)
+  const settle = async () => { await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)) }) }
+  try {
+    await act(async () => { root.render(React.createElement(Provider, { store } as React.ComponentProps<typeof Provider>, React.createElement(ReservationWorkspace, { orderId: 'order', embedded: true, initialOrder: data.order }))) })
+    for (let i = 0; i < 20 && !dom.window.document.body.textContent?.includes('Đồng bộ phạm vi đơn'); i++) await settle()
+    const button = (text: string) => [...dom.window.document.querySelectorAll('button')].find((node) => node.textContent?.trim() === text)!
+    assert.equal(button('Kiểm tra và giữ thêm hàng').disabled, true)
+    await act(async () => { button('Đồng bộ phạm vi đơn & giữ hàng').click() })
+    for (let i = 0; i < 20 && !dom.window.document.body.textContent?.includes('Đã đồng bộ phạm vi giữ hàng'); i++) await settle()
+    assert.equal(reconciled, true)
+  } finally {
+    await act(async () => { root.unmount(); store.dispatch(baseApi.util.resetApiState()) })
+    globalThis.fetch = originalFetch
+    dom.window.close()
+  }
+})

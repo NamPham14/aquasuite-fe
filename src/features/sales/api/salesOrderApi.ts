@@ -304,6 +304,9 @@ export const salesOrderApi = baseApi.injectEndpoints({
         { type: 'SalesOrder', id: orderId },
         { type: 'SalesOrder', id: 'LIST' },
         { type: 'OrderPayment', id: orderId },
+        'Inventory',
+        'Variant',
+        { type: 'SalesCatalog', id: 'LIST' },
       ],
     }),
 
@@ -323,6 +326,9 @@ export const salesOrderApi = baseApi.injectEndpoints({
         { type: 'SalesOrder', id: orderId },
         { type: 'SalesOrder', id: 'LIST' },
         { type: 'OrderPayment', id: orderId },
+        'Inventory',
+        'Variant',
+        { type: 'SalesCatalog', id: 'LIST' },
       ],
     }),
 
@@ -358,6 +364,9 @@ export const salesOrderApi = baseApi.injectEndpoints({
         { type: 'SalesOrder', id: orderId },
         { type: 'SalesOrder', id: 'LIST' },
         { type: 'OrderPayment', id: orderId },
+        'Inventory',
+        'Variant',
+        { type: 'SalesCatalog', id: 'LIST' },
       ],
     }),
 

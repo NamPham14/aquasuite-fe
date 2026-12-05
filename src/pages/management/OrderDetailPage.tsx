@@ -17,7 +17,6 @@ import {
   Loader2,
   AlertCircle,
   XCircle,
-  RefreshCw,
   ShieldCheck,
   QrCode,
 } from 'lucide-react'
@@ -28,12 +27,14 @@ import {
   useCompleteSalesOrderMutation,
   useConfirmOnlineOrderMutation,
   useRejectOnlineOrderMutation,
-  useSyncOnlineOrderPayosPaymentMutation,
 } from '../../features/sales/api/salesOrderApi'
 import { OrderStatusBadge } from '../../features/sales/components/OrderStatusBadge'
 import { PaymentStatusBadge } from '../../features/sales/components/PaymentStatusBadge'
 import { EditOrderFulfillmentModal } from '../../features/sales/components/EditOrderFulfillmentModal'
-import { OrderInvoicesModal } from '../../features/sales/components/OrderInvoicesModal'
+import {
+  OrderInvoicesModal,
+  type OrderInvoicesModalMode,
+} from '../../features/sales/components/OrderInvoicesModal'
 import { OrderCodPanel, OrderPaymentPanel } from '../../features/finance'
 import { useAuth } from '../../features/iam/hooks/useAuth'
 import { ManagementPageShell } from '../../shared/ui/ManagementPage'
@@ -49,7 +50,7 @@ export function OrderDetailPage() {
   const canRecordPayment = (user?.roles ?? []).some((r) => r === 'SALES_STAFF' || r === 'SHOP_OWNER')
 
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
-  const [isInvoicesModalOpen, setIsInvoicesModalOpen] = useState(false)
+  const [invoiceModalMode, setInvoiceModalMode] = useState<OrderInvoicesModalMode | null>(null)
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false)
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false)
   const [isCompleteModalOpen, setIsCompleteModalOpen] = useState(false)
@@ -70,7 +71,6 @@ export function OrderDetailPage() {
   const [completeOrder, { isLoading: isCompleting }] = useCompleteSalesOrderMutation()
   const [confirmOnlineOrder, { isLoading: isConfirmingOnline }] = useConfirmOnlineOrderMutation()
   const [rejectOnlineOrder, { isLoading: isRejectingOnline }] = useRejectOnlineOrderMutation()
-  const [syncPayosPayment, { isLoading: isSyncingPayos }] = useSyncOnlineOrderPayosPaymentMutation()
 
   const formatMoney = (val?: number) =>
     new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val || 0)
@@ -94,7 +94,7 @@ export function OrderDetailPage() {
   const handleCompleteOrder = () => {
     if (!order) return
     if (order.paymentStatus !== 'PAID') {
-      toast.error('Đơn hàng chưa thanh toán đủ (PAID). Không thể hoàn tất đơn hàng!')
+      toast.error('Đơn hàng chưa thanh toán đủ 100%. Không thể xác nhận đã nhận hàng!')
       return
     }
     setIsCompleteModalOpen(true)
@@ -104,10 +104,10 @@ export function OrderDetailPage() {
     if (!order) return
     try {
       await completeOrder(order.orderId).unwrap()
-      toast.success(`Đơn hàng ${order.orderCode} đã được hoàn tất thành công!`)
+      toast.success(`Đơn hàng ${order.orderCode} đã chuyển sang trạng thái Đã nhận hàng!`)
       setIsCompleteModalOpen(false)
     } catch (err: any) {
-      const msg = err?.data?.message || err?.message || 'Có lỗi xảy ra khi hoàn tất đơn hàng'
+      const msg = err?.data?.message || err?.message || 'Có lỗi xảy ra khi cập nhật trạng thái đơn hàng'
       toast.error(msg)
     }
   }
@@ -132,7 +132,7 @@ export function OrderDetailPage() {
           note: confirmNote.trim() || undefined,
         },
       }).unwrap()
-      toast.success(`Đã xác nhận đơn hàng ${order.orderCode}, giữ tồn kho và tạo hóa đơn nháp thành công!`)
+      toast.success(`Đã xác nhận đơn hàng ${order.orderCode}, đặt giữ tồn kho và chuyển sang Chờ giao hàng!`)
       setIsConfirmModalOpen(false)
     } catch (err: any) {
       const msg = err?.data?.message || err?.message || 'Không thể xác nhận đơn hàng trực tuyến'
@@ -161,19 +161,19 @@ export function OrderDetailPage() {
     }
   }
 
-  const handleSyncPayos = async () => {
-    if (!order) return
-    try {
-      const res = await syncPayosPayment(order.orderId).unwrap()
-      if (res.paymentStatus === 'PAID') {
-        toast.success('Đồng bộ PayOS thành công: Đơn hàng đã thanh toán đủ (PAID)!')
-      } else {
-        toast.info(`Đã đồng bộ PayOS: Trạng thái hiện tại là ${res.payosPayment?.status || res.paymentStatus}`)
-      }
-    } catch (err: any) {
-      const msg = err?.data?.message || err?.message || 'Không thể đồng bộ trạng thái PayOS'
-      toast.error(msg)
-    }
+  const formatPayosStatusLabel = (status?: string | null) => {
+    if (status === 'PAID') return 'Đã thanh toán'
+    if (status === 'PENDING') return 'Chờ thanh toán'
+    if (status === 'CANCELLED') return 'Đã hủy'
+    if (status === 'EXPIRED') return 'Đã hết hạn'
+    return status || 'Chờ thanh toán'
+  }
+
+  const formatChannelLabel = (channel?: string | null) => {
+    if (channel === 'ONLINE') return 'Trực tuyến'
+    if (channel === 'COUNTER' || channel === 'POS') return 'Tại quầy'
+    if (channel === 'DIRECT_SALES') return 'Bán hàng dự án'
+    return channel || 'Tại quầy'
   }
 
   if (isLoading) {
@@ -206,15 +206,18 @@ export function OrderDetailPage() {
   const isOnline = order.orderChannel === 'ONLINE'
   const isPendingConfirmation = order.orderStatus === 'PENDING_CONFIRMATION'
   const isProcessing = order.orderStatus === 'PROCESSING'
+  const hasEditableDraft = (order.draftInvoiceCount ?? 0) > 0
+  const canEditOrderItems = canRecordPayment && isProcessing && (isProject || hasEditableDraft)
+  const canIssueInvoiceAction = canRecordPayment && isProcessing && hasEditableDraft
   const isPaid = order.paymentStatus === 'PAID'
   const isPayosMethod =
     order.paymentMethod === 'BANK_TRANSFER' && (isOnline || Boolean(order.payosPayment))
   const formatPaymentMethodLabel = () => {
     if (isPayosMethod) return 'Chuyển khoản VietQR PayOS'
-    if (isOnline && order.paymentMethod === 'CASH') return 'Thanh toán khi nhận hàng (COD)'
-    if (order.paymentMethod === 'CASH') return 'Tiền mặt (CASH)'
+    if (isOnline && order.paymentMethod === 'CASH') return 'Thanh toán khi nhận hàng'
+    if (order.paymentMethod === 'CASH') return 'Tiền mặt'
     if (order.paymentMethod === 'BANK_TRANSFER') return 'Chuyển khoản ngân hàng'
-    if (order.paymentMethod === 'CREDIT') return 'Mua nợ / Công nợ (CREDIT)'
+    if (order.paymentMethod === 'CREDIT') return 'Mua nợ / Công nợ'
     return order.paymentMethod || 'Chưa xác định'
   }
   const displayItems = order.displayItems?.length ? order.displayItems : order.items.map((item) => ({
@@ -252,10 +255,10 @@ export function OrderDetailPage() {
                 }`}
               >
                 {isProject
-                  ? 'Dự án (PROJECT)'
+                  ? 'Dự án'
                   : isOnline
-                    ? 'Đơn hàng Online (ONLINE)'
-                    : 'Bán lẻ tại quầy (POS)'}
+                    ? 'Đơn trực tuyến'
+                    : 'Bán lẻ tại quầy'}
               </span>
             </div>
             <p className="mt-0.5 text-xs text-aqs-ink-muted">
@@ -283,11 +286,11 @@ export function OrderDetailPage() {
                 title={
                   isPayosMethod && !isPaid
                     ? 'Đơn hàng PayOS cần hoàn tất thanh toán trước khi xác nhận'
-                    : 'Xác nhận đơn hàng Online, đặt giữ tồn kho và tạo hóa đơn nháp'
+                    : 'Xác nhận đơn hàng trực tuyến, đặt giữ tồn kho và chuyển sang Chờ giao hàng'
                 }
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Xác nhận & Giữ tồn kho</span>
+                <span>Xác nhận</span>
               </button>
               <button
                 type="button"
@@ -302,18 +305,42 @@ export function OrderDetailPage() {
             </>
           )}
 
-          {/* Action: Quản lý Hóa đơn (DRAFT -> ISSUED) - Hiển thị sau khi đơn đã được xác nhận */}
+          {/* Action tách riêng: (1) Chỉnh sửa sản phẩm và (2) Xuất / Xem hóa đơn bán hàng */}
+          {canEditOrderItems && (
+            <button
+              type="button"
+              onClick={() => setInvoiceModalMode('edit')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100 font-semibold transition cursor-pointer"
+              title="Thêm, bớt hoặc điều chỉnh số lượng và chiết khấu sản phẩm trong đơn"
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              <span>Chỉnh sửa sản phẩm</span>
+            </button>
+          )}
+
           {!isPendingConfirmation && (
             <button
               type="button"
-              onClick={() => setIsInvoicesModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold transition"
-              title="Xem, chỉnh sửa hóa đơn Nháp (DRAFT) hoặc Chốt & Phát hành (ISSUED)"
+              onClick={() => setInvoiceModalMode('issue')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border font-semibold transition cursor-pointer ${
+                canIssueInvoiceAction
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                  : 'border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+              }`}
+              title={
+                canIssueInvoiceAction
+                  ? 'Kiểm tra chứng từ và chốt xuất hóa đơn bán hàng'
+                  : 'Xem thông tin hóa đơn bán hàng đã phát hành'
+              }
             >
               <Receipt className="w-3.5 h-3.5" />
-              <span>Hóa đơn</span>
+              <span>{canIssueInvoiceAction ? 'Xuất hóa đơn' : 'Hóa đơn bán hàng'}</span>
               {(order.totalInvoiceCount ?? 0) > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-indigo-600 text-white text-[10px] font-bold">
+                <span
+                  className={`ml-0.5 px-1.5 py-0.2 rounded-full text-white text-[10px] font-bold ${
+                    canIssueInvoiceAction ? 'bg-emerald-600' : 'bg-indigo-600'
+                  }`}
+                >
                   {order.issuedInvoiceCount ?? 0}/{order.totalInvoiceCount}
                 </span>
               )}
@@ -333,21 +360,21 @@ export function OrderDetailPage() {
             </button>
           )}
 
-          {/* Action: Hoàn tất đơn hàng (UC-21.2) */}
+          {/* Action: Xác nhận đã nhận hàng (UC-21.2) */}
           {isProcessing && (
             <button
               type="button"
               onClick={handleCompleteOrder}
               disabled={isCompleting || !isPaid}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold transition shadow-2xs ${
+              className={`hidden items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold transition shadow-2xs ${
                 isPaid
                   ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                   : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
               }`}
               title={
                 isPaid
-                  ? 'Đánh dấu đơn hàng hoàn tất'
-                  : 'Đơn hàng cần thanh toán 100% (PAID) trước khi hoàn tất'
+                  ? 'Đánh dấu khách hàng đã nhận hàng'
+                  : 'Đơn hàng cần thanh toán đủ 100% (Đã thanh toán) trước khi xác nhận đã nhận hàng'
               }
             >
               {isCompleting ? (
@@ -355,7 +382,7 @@ export function OrderDetailPage() {
               ) : (
                 <CheckCircle2 className="w-3.5 h-3.5" />
               )}
-              <span>Hoàn tất đơn hàng</span>
+              <span>Xác nhận đã nhận hàng</span>
             </button>
           )}
         </div>
@@ -368,30 +395,19 @@ export function OrderDetailPage() {
             <div className="space-y-1">
               <div className="flex items-center gap-2 font-bold text-xs text-amber-900">
                 <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Đơn hàng Trực tuyến đang Chờ xác nhận (UC-22)</span>
+                <span>Đơn hàng trực tuyến đang Chờ xác nhận</span>
               </div>
               <p className="text-[11px] text-amber-800 leading-relaxed">
-                Đơn hàng này mới được khách đặt trên cổng Online và <strong>chưa giữ tồn kho</strong>. Nhân viên vui lòng kiểm tra hình thức thanh toán ({formatPaymentMethodLabel()}), liên hệ xác nhận địa chỉ/lịch giao với khách rồi bấm <strong>Xác nhận & Giữ tồn kho</strong> để chuyển sang Đang xử lý và lập Hóa đơn xuất kho.
+                Đơn hàng này mới được khách đặt trực tuyến và <strong>chưa giữ tồn kho</strong>. Nhân viên vui lòng kiểm tra hình thức thanh toán ({formatPaymentMethodLabel()}), liên hệ xác nhận địa chỉ/lịch giao với khách rồi bấm <strong>Xác nhận</strong> để chuyển sang Chờ giao hàng.
               </p>
               {isPayosMethod && !isPaid && (
                 <p className="text-[11px] font-semibold text-rose-700">
-                  * Lưu ý: Khách chọn thanh toán qua VietQR PayOS nhưng đơn vẫn đang Chưa thanh toán (UNPAID). Nếu khách báo đã chuyển khoản, hãy bấm "Đồng bộ PayOS" để cập nhật trước khi xác nhận đơn.
+                  * Lưu ý: Khách chọn thanh toán qua VietQR PayOS nhưng đơn vẫn đang Chưa thanh toán. Đơn chỉ có thể được xác nhận sau khi hoàn tất thanh toán.
                 </p>
               )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {(isPayosMethod || order.payosPayment) && (
-                <button
-                  type="button"
-                  onClick={handleSyncPayos}
-                  disabled={isSyncingPayos}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-sky-300 bg-white text-sky-700 hover:bg-sky-50 font-semibold transition"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncingPayos ? 'animate-spin' : ''}`} />
-                  <span>Đồng bộ PayOS</span>
-                </button>
-              )}
               {canRecordPayment && (
                 <>
                   <button
@@ -405,7 +421,7 @@ export function OrderDetailPage() {
                     }`}
                   >
                     <ShieldCheck className="w-3.5 h-3.5" />
-                    <span>Xác nhận & Giữ tồn kho</span>
+                    <span>Xác nhận</span>
                   </button>
                   <button
                     type="button"
@@ -428,7 +444,7 @@ export function OrderDetailPage() {
         <div className="flex items-center gap-2 p-2.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
           <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
           <span>
-            Đơn hàng đang ở trạng thái <strong>Đang xử lý</strong>. Để <strong>Hoàn tất đơn hàng</strong>, khách hàng cần hoàn tất thanh toán đủ 100% (Trạng thái thanh toán: Đã thanh toán).
+            Đơn hàng đang ở trạng thái <strong>Chờ giao hàng</strong>. Để <strong>Xác nhận đã nhận hàng</strong>, khách hàng cần hoàn tất thanh toán đủ 100% (Trạng thái thanh toán: Đã thanh toán).
           </span>
         </div>
       )}
@@ -483,7 +499,7 @@ export function OrderDetailPage() {
             <span>Kênh & Hình thức thanh toán</span>
           </h4>
           <div className="text-slate-700">
-            Kênh bán: <strong className="text-slate-900">{order.orderChannel}</strong>
+            Kênh bán: <strong className="text-slate-900">{formatChannelLabel(order.orderChannel)}</strong>
           </div>
           <div className="text-slate-700">
             Phương thức TT: <strong className="text-slate-900">{formatPaymentMethodLabel()}</strong>
@@ -491,7 +507,7 @@ export function OrderDetailPage() {
           <div className="text-slate-700">
             Nhân viên phụ trách:{' '}
             <strong className="text-slate-900">
-              {order.salesStaffId ? order.salesStaffName || 'Nhân viên bán hàng' : isOnline ? 'Chưa phân công (Đơn Online)' : order.salesStaffName || 'Nhân viên bán hàng'}
+              {order.salesStaffId ? order.salesStaffName || 'Nhân viên bán hàng' : isOnline ? 'Chưa phân công (Đơn trực tuyến)' : order.salesStaffName || 'Nhân viên bán hàng'}
             </strong>
           </div>
           {order.payosPayment && (
@@ -510,23 +526,14 @@ export function OrderDetailPage() {
                         : 'bg-amber-50 text-amber-700 border border-amber-200'
                   }`}
                 >
-                  PayOS: {order.payosPayment.status}
+                  PayOS: {formatPayosStatusLabel(order.payosPayment.status)}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={handleSyncPayos}
-                disabled={isSyncingPayos}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-600 hover:text-sky-700"
-              >
-                <RefreshCw className={`w-3 h-3 ${isSyncingPayos ? 'animate-spin' : ''}`} />
-                <span>Đồng bộ trạng thái từ cổng PayOS</span>
-              </button>
             </div>
           )}
           {order.storeInvoiceId && (
             <div className="text-[11px] text-slate-500 pt-1">
-              Mã hóa đơn nháp: <span className="font-mono text-slate-700">{order.storeInvoiceId}</span>
+              Mã chứng từ hóa đơn: <span className="font-mono text-slate-700">{order.storeInvoiceId}</span>
             </div>
           )}
         </div>
@@ -626,10 +633,28 @@ export function OrderDetailPage() {
 
       {/* Danh sách mặt hàng trong đơn */}
       <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-2xs">
-        <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
           <h4 className="font-semibold text-slate-900 uppercase text-[11px] tracking-wider">
             Chi tiết mặt hàng ({displayItems.length})
           </h4>
+          {canEditOrderItems ? (
+            <button
+              type="button"
+              onClick={() => setInvoiceModalMode('edit')}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-sky-300 bg-white text-sky-700 hover:bg-sky-50 text-[11px] font-semibold transition cursor-pointer"
+            >
+              <Edit3 className="w-3 h-3" />
+              <span>Chỉnh sửa sản phẩm</span>
+            </button>
+          ) : (
+            !isPendingConfirmation &&
+            !isProject &&
+            (order.issuedInvoiceCount ?? 0) > 0 && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-200 bg-emerald-50 text-emerald-700 text-[11px] font-medium">
+                Đã xuất hóa đơn · Khóa sửa SP
+              </span>
+            )
+          )}
         </div>
 
         <div className="overflow-x-auto">
@@ -746,17 +771,21 @@ export function OrderDetailPage() {
         isProject={isProject}
       />
 
-      {/* Modal Hóa đơn bán hàng (DRAFT chỉnh sửa được -> ISSUED chốt khóa để xuất kho) */}
-      <OrderInvoicesModal
-        isOpen={isInvoicesModalOpen}
-        onClose={() => setIsInvoicesModalOpen(false)}
-        orderId={order.orderId}
-        orderCode={order.orderCode}
-        orderType={order.orderType}
-        orderStatus={order.orderStatus}
-        vatRate={order.vatRate}
-        canManageInvoices={canRecordPayment}
-      />
+      {/* Modal tách riêng 2 chế độ: Chỉnh sửa sản phẩm ('edit') và Xuất / Xem hóa đơn ('issue') */}
+      {invoiceModalMode && (
+        <OrderInvoicesModal
+          key={`${order.orderId}-${invoiceModalMode}`}
+          isOpen
+          mode={invoiceModalMode}
+          onClose={() => setInvoiceModalMode(null)}
+          orderId={order.orderId}
+          orderCode={order.orderCode}
+          orderType={order.orderType}
+          orderStatus={order.orderStatus}
+          vatRate={order.vatRate}
+          canManageInvoices={canRecordPayment}
+        />
+      )}
 
       {/* UC-22: Modal Xác nhận Đơn hàng Online & Giữ tồn kho */}
       {isConfirmModalOpen && (
@@ -774,11 +803,11 @@ export function OrderDetailPage() {
               <div>
                 Hình thức thanh toán: <strong className="text-aqs-ink">{formatPaymentMethodLabel()}</strong> — Trạng thái:{' '}
                 <strong className={isPaid ? 'text-aqs-positive' : 'text-aqs-warning'}>
-                  {isPaid ? 'Đã thanh toán (PAID)' : 'Chưa thanh toán (UNPAID - Thu COD khi giao)'}
+                  {isPaid ? 'Đã thanh toán' : 'Chưa thanh toán (Thu tiền khi giao hàng)'}
                 </strong>
               </div>
               <div className="pt-0.5 font-medium text-aqs-accent">
-                Khi xác nhận, hệ thống sẽ tự động kiểm tra & giữ tồn kho cho {order.items.length} dòng sản phẩm và khởi tạo Hóa đơn bán lẻ nháp (DRAFT).
+                Khi xác nhận, hệ thống sẽ tự động kiểm tra & giữ tồn kho cho {order.items.length} dòng sản phẩm và chuyển đơn sang trạng thái Chờ giao hàng.
               </div>
             </div>
 
@@ -827,7 +856,7 @@ export function OrderDetailPage() {
               </Button>
               <Button type="submit" variant="primary" size="sm" loading={isConfirmingOnline}>
                 {!isConfirmingOnline && <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
-                Xác nhận đơn & Giữ tồn kho
+                Xác nhận
               </Button>
             </div>
           </form>
@@ -844,11 +873,11 @@ export function OrderDetailPage() {
           <form onSubmit={handleRejectOnlineOrder} className="space-y-4 p-5 text-xs">
             {isPaid ? (
               <div className="rounded-control border border-aqs-warning-border bg-aqs-warning-soft p-3 text-xs text-aqs-warning-ink">
-                <strong>Lưu ý hoàn tiền:</strong> Đơn hàng này đã được khách thanh toán (PAID). Khi xác nhận hủy đơn, hệ thống sẽ tự động khởi tạo <strong>Yêu cầu hoàn tiền chờ Kế toán xử lý</strong> cho khách hàng.
+                <strong>Lưu ý hoàn tiền:</strong> Đơn hàng này đã được khách thanh toán. Khi xác nhận hủy đơn, hệ thống sẽ tự động khởi tạo <strong>Yêu cầu hoàn tiền chờ Kế toán xử lý</strong> cho khách hàng.
               </div>
             ) : (
               <div className="rounded-control border border-aqs-border bg-aqs-surface-subtle p-3 text-xs text-aqs-ink-muted">
-                Đơn hàng sẽ chuyển sang trạng thái <strong className="text-aqs-ink">Đã hủy (CANCELLED)</strong>. Nếu đơn có link thanh toán PayOS đang chờ, hệ thống sẽ tự động hủy link thanh toán.
+                Đơn hàng sẽ chuyển sang trạng thái <strong className="text-aqs-ink">Đã hủy</strong>. Nếu đơn có link thanh toán PayOS đang chờ, hệ thống sẽ tự động hủy link thanh toán.
               </div>
             )}
 
@@ -898,13 +927,13 @@ export function OrderDetailPage() {
 
       {isCompleteModalOpen && (
         <ManagementDialog
-          title={`Hoàn tất đơn hàng (${order.orderCode})`}
+          title={`Xác nhận đã nhận hàng (${order.orderCode})`}
           onClose={() => setIsCompleteModalOpen(false)}
           closeDisabled={isCompleting}
         >
           <div className="space-y-4 p-5 text-xs">
             <div className="rounded-control border border-aqs-positive-border bg-aqs-positive-soft p-3 text-aqs-positive-ink">
-              Đơn hàng <strong>{order.orderCode}</strong> đã thanh toán đủ (<strong>{formatMoney(order.totalAmount)}</strong>). Sau khi xác nhận hoàn tất, đơn hàng sẽ khóa chỉnh sửa điều phối giao nhận.
+              Đơn hàng <strong>{order.orderCode}</strong> đã thanh toán đủ (<strong>{formatMoney(order.totalAmount)}</strong>). Sau khi xác nhận khách đã nhận hàng, đơn hàng sẽ đóng và khóa chỉnh sửa điều phối giao nhận.
             </div>
             <div className="flex items-center justify-end gap-2 border-t border-aqs-divider pt-3">
               <Button variant="secondary" size="sm" onClick={() => setIsCompleteModalOpen(false)} disabled={isCompleting}>
@@ -912,7 +941,7 @@ export function OrderDetailPage() {
               </Button>
               <Button type="button" variant="primary" size="sm" loading={isCompleting} onClick={() => void handleConfirmCompleteOrder()}>
                 {!isCompleting && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
-                Xác nhận hoàn tất
+                Xác nhận đã nhận hàng
               </Button>
             </div>
           </div>

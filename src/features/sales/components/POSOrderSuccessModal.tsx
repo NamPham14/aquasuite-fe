@@ -131,7 +131,7 @@ export function POSOrderSuccessModal({
 
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Kênh bán & Hình thức:</span>
-              <span className="text-slate-700 font-medium">Bán lẻ tại quầy (COUNTER)</span>
+              <span className="text-slate-700 font-medium">Bán lẻ tại quầy</span>
             </div>
 
             <div className="flex justify-between items-center">
@@ -149,7 +149,7 @@ export function POSOrderSuccessModal({
             <div className="flex justify-between items-center">
               <span className="text-slate-500">Trạng thái thanh toán:</span>
               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                Chưa thanh toán (UNPAID)
+                Chưa thanh toán
               </span>
             </div>
           </div>

@@ -9,7 +9,7 @@ const ORDER_STATUS_CONFIG: Record<
   { label: string; className: string; border: string; dotColor: string }
 > = {
   DRAFT: {
-    label: 'Nháp (Chờ duyệt nợ)',
+    label: 'Chờ duyệt công nợ',
     className: 'bg-amber-50 text-amber-800',
     border: 'border-amber-300',
     dotColor: 'bg-amber-500',
@@ -21,13 +21,13 @@ const ORDER_STATUS_CONFIG: Record<
     dotColor: 'bg-amber-500',
   },
   PROCESSING: {
-    label: 'Đang xử lý',
+    label: 'Chờ giao hàng',
     className: 'bg-sky-50 text-sky-700',
     border: 'border-sky-200',
     dotColor: 'bg-sky-500',
   },
   COMPLETED: {
-    label: 'Hoàn tất',
+    label: 'Đã nhận hàng',
     className: 'bg-emerald-50 text-emerald-700',
     border: 'border-emerald-200',
     dotColor: 'bg-emerald-500',
@@ -51,7 +51,7 @@ const PAYMENT_STATUS_CONFIG: Record<
     dotColor: 'bg-amber-500',
   },
   PARTIALLY_PAID: {
-    label: 'Thanh toán 1 phần',
+    label: 'Thanh toán một phần',
     className: 'bg-sky-50 text-sky-700',
     border: 'border-sky-200',
     dotColor: 'bg-sky-500',
@@ -65,7 +65,7 @@ const PAYMENT_STATUS_CONFIG: Record<
 }
 
 const CHANNEL_LABEL: Record<string, { label: string; cls: string }> = {
-  ONLINE: { label: 'Online', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+  ONLINE: { label: 'Trực tuyến', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
   COUNTER: { label: 'Tại quầy', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
   POS: { label: 'Tại quầy', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
   DIRECT_SALES: { label: 'Dự án', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
@@ -177,7 +177,7 @@ export function OrderTable({ orders, isLoading = false }: OrderTableProps) {
                         }`}
                       >
                         <span className="w-1.5 h-1.5 rounded-full mr-1.5 bg-current opacity-70" />
-                        {isProject ? 'Dự án (PROJECT)' : 'Bán lẻ (RETAIL)'}
+                        {isProject ? 'Dự án' : 'Bán lẻ'}
                       </span>
                     </div>
                   </td>
@@ -273,7 +273,7 @@ export function OrderTable({ orders, isLoading = false }: OrderTableProps) {
                       ) : (
                         <span
                           className="inline-flex items-center justify-center p-1.5 rounded text-slate-300 cursor-not-allowed"
-                          title="Đơn hàng đã hoàn tất hoặc đã hủy, không thể chỉnh sửa"
+                          title="Đơn hàng đã nhận hoặc đã hủy, không thể chỉnh sửa"
                         >
                           <Edit3 className="w-4 h-4" />
                         </span>

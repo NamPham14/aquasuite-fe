@@ -196,7 +196,15 @@ export function PayosCheckoutPanel({
           </span>
           <span className="inline-flex items-center gap-1.5 border border-[#E6D3B3] bg-[#FAF5EB] px-3 py-1 text-[11px] font-semibold text-[#854D0E]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            <span>{payos.status}</span>
+            <span>
+              {payos.status === 'PAID'
+                ? 'Đã thanh toán'
+                : payos.status === 'CANCELLED'
+                  ? 'Đã hủy'
+                  : payos.status === 'EXPIRED'
+                    ? 'Đã hết hạn'
+                    : 'Chờ thanh toán'}
+            </span>
           </span>
         </div>
       </div>

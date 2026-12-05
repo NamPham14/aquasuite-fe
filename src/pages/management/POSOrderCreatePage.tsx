@@ -76,12 +76,40 @@ export function POSOrderCreatePage() {
     setSubmitError(null)
 
     if (cart.items.length === 0 && cart.combos.length === 0) {
-      toast.error('Đơn hàng phải có ít nhất một sản phẩm hoặc combo.')
+      const msg = 'Đơn hàng phải có ít nhất một sản phẩm hoặc combo.'
+      setSubmitError(msg)
+      toast.error(msg)
+      return
+    }
+
+    if (!cart.selectedCustomer && cart.walkInPhone.trim()) {
+      if (!/^0[35789][0-9]{8}$/.test(cart.walkInPhone.trim())) {
+        const msg =
+          'Số điện thoại khách lẻ không hợp lệ (phải gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09 — ví dụ: 0912345678).'
+        setSubmitError(msg)
+        toast.error(msg)
+        return
+      }
+    }
+
+    if (!cart.selectedCustomer && cart.walkInName.trim().length > 150) {
+      const msg = 'Tên khách lẻ không được vượt quá 150 ký tự.'
+      setSubmitError(msg)
+      toast.error(msg)
       return
     }
 
     if (cart.fulfillmentMethod === 'SCHEDULED_DELIVERY' && !cart.deliveryAddress.trim() && !cart.selectedCustomer?.address) {
-      toast.error('Vui lòng nhập địa chỉ nhận hàng khi chọn giao hàng tận nơi.')
+      const msg = 'Vui lòng nhập địa chỉ nhận hàng khi chọn giao hàng tận nơi.'
+      setSubmitError(msg)
+      toast.error(msg)
+      return
+    }
+
+    if (cart.orderDiscount < 0 || cart.orderDiscount > cart.subtotal) {
+      const msg = 'Chiết khấu đơn hàng không hợp lệ (không được âm hoặc vượt quá tạm tính tiền hàng).'
+      setSubmitError(msg)
+      toast.error(msg)
       return
     }
 
@@ -94,7 +122,35 @@ export function POSOrderCreatePage() {
       toast.success(`Tạo đơn hàng ${response.orderCode} thành công!`)
     } catch (err: any) {
       const errorCode = err?.data?.code
-      const errorMessage = err?.data?.message || 'Không thể tạo đơn hàng. Vui lòng thử lại.'
+      const fieldErrors: Array<{ field?: string; message?: string }> = Array.isArray(err?.data?.errors)
+        ? err.data.errors
+        : []
+      const FIELD_LABELS: Record<string, string> = {
+        customerPhone: 'Số điện thoại khách hàng',
+        customerName: 'Tên khách hàng',
+        deliveryAddress: 'Địa chỉ giao hàng',
+        discountAmount: 'Chiết khấu đơn hàng',
+        paymentMethod: 'Phương thức thanh toán',
+        items: 'Danh sách sản phẩm',
+        combos: 'Danh sách combo',
+      }
+      const detailedFieldMessage =
+        fieldErrors.length > 0
+          ? fieldErrors
+              .map((fe) => {
+                const rawField = fe.field || ''
+                const label = FIELD_LABELS[rawField] || rawField
+                const rawMsg = fe.message || 'Không hợp lệ'
+                if (rawField === 'customerPhone' && rawMsg.includes('must match')) {
+                  return 'Số điện thoại khách hàng không hợp lệ (phải gồm 10 chữ số, bắt đầu bằng 03, 05, 07, 08 hoặc 09).'
+                }
+                return label ? `${label}: ${rawMsg}` : rawMsg
+              })
+              .join(' | ')
+          : null
+
+      const errorMessage =
+        detailedFieldMessage || err?.data?.message || 'Không thể tạo đơn hàng. Vui lòng thử lại.'
 
       if (errorCode === 'SALES_002' || errorCode === 'CREDIT_LIMIT_EXCEEDED') {
         setSubmitError(
@@ -107,6 +163,7 @@ export function POSOrderCreatePage() {
       } else {
         setSubmitError(errorMessage)
       }
+      toast.error(errorMessage)
     }
   }
 

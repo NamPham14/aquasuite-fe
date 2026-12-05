@@ -48,6 +48,10 @@
   --color-aqs-danger-border: #edbdc5;
   --color-aqs-danger-ink: #842033;
 
+  /* Data visualization (đã kiểm tra tương phản và mù màu trên nền trắng) */
+  --color-aqs-chart-orders: #6a5acd;
+  --color-aqs-chart-cash: #008a9e;
+
   /* Radii */
   --radius-card: 8px;
   --radius-control: 6px;
