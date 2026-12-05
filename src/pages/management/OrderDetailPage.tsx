@@ -784,6 +784,10 @@ export function OrderDetailPage() {
           orderStatus={order.orderStatus}
           vatRate={order.vatRate}
           canManageInvoices={canRecordPayment}
+          customerName={order.customerName}
+          customerPhone={order.customerPhone}
+          customerAddress={order.deliveryAddress}
+          previousDebt={order.remainingDebtAmount}
         />
       )}
 

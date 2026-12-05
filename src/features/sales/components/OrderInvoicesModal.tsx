@@ -8,6 +8,7 @@ import {
   Loader2,
   Lock,
   Plus,
+  Printer,
   Receipt,
   Save,
   ShieldCheck,
@@ -24,6 +25,7 @@ import {
 } from '../api/salesOrderApi'
 import { useGetSalesCatalogItemsQuery } from '../api/salesCatalogApi'
 import type { SalesInvoiceResponse } from '../types/salesOrder.types'
+import { SalesInvoicePrintModal } from './SalesInvoicePrintModal'
 
 export type OrderInvoicesModalMode = 'edit' | 'issue'
 
@@ -37,6 +39,10 @@ interface OrderInvoicesModalProps {
   orderStatus: string
   vatRate?: number | null
   canManageInvoices: boolean
+  customerName?: string | null
+  customerPhone?: string | null
+  customerAddress?: string | null
+  previousDebt?: number | null
 }
 
 interface EditableLine {
@@ -84,6 +90,10 @@ export function OrderInvoicesModal({
   orderStatus,
   vatRate,
   canManageInvoices,
+  customerName,
+  customerPhone,
+  customerAddress,
+  previousDebt,
 }: OrderInvoicesModalProps) {
   const {
     data: invoices = [],
@@ -110,6 +120,7 @@ export function OrderInvoicesModal({
   const [selectedAddVariantId, setSelectedAddVariantId] = useState<string>('')
   const [confirmIssueOpen, setConfirmIssueOpen] = useState(false)
   const [confirmCancelBatchOpen, setConfirmCancelBatchOpen] = useState(false)
+  const [printPreviewOpen, setPrintPreviewOpen] = useState(false)
 
   // Form tạo đợt mới cho đơn PROJECT
   const [isCreateBatchOpen, setIsCreateBatchOpen] = useState(false)
@@ -1096,6 +1107,17 @@ export function OrderInvoicesModal({
                 </button>
               )}
 
+              {selectedInvoice && (
+                <button
+                  type="button"
+                  onClick={() => setPrintPreviewOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 font-semibold transition"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>In hóa đơn</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={onClose}
@@ -1107,6 +1129,42 @@ export function OrderInvoicesModal({
           </div>
         )}
       </div>
+
+      {printPreviewOpen && selectedInvoice && (
+        <SalesInvoicePrintModal
+          onClose={() => setPrintPreviewOpen(false)}
+          data={{
+            invoiceCode: selectedInvoice.invoiceCode,
+            invoiceDate: selectedInvoice.issuedAt || selectedInvoice.issueDate || selectedInvoice.createdAt,
+            status: selectedInvoice.status,
+            customerName,
+            customerPhone,
+            customerAddress,
+            subtotal: isDirty ? liveSubtotal : Number(selectedInvoice.subtotal || 0),
+            discountAmount: isDirty ? invoiceDiscount : Number(selectedInvoice.discountAmount || 0),
+            taxAmount: isDirty ? liveTaxAmount : Number(selectedInvoice.taxAmount || 0),
+            totalAmount: isDirty ? liveTotalAmount : Number(selectedInvoice.totalAmount || 0),
+            previousDebt: previousDebt ?? 0,
+            note: isDirty ? note : selectedInvoice.note,
+            items: (isDirty ? lines : selectedInvoice.items || []).map((it) => {
+              const qty = Number(it.quantity || 0)
+              const unitPrice = Number(it.unitPrice || 0)
+              const discountAmount = Number(it.discountAmount || 0)
+              return {
+                name: it.description || it.sku || 'Sản phẩm',
+                unit: 'Cái',
+                quantity: qty,
+                unitPrice,
+                discountAmount,
+                lineTotal:
+                  'lineTotal' in it && it.lineTotal != null
+                    ? Number(it.lineTotal)
+                    : Math.max(0, unitPrice * qty - discountAmount),
+              }
+            }),
+          }}
+        />
+      )}
     </div>
   )
 }

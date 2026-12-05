@@ -3,6 +3,7 @@ import { Printer } from 'lucide-react'
 import { ManagementDialog } from '../../../shared/ui/ManagementDialog.tsx'
 import { Button } from '../../../shared/ui/Button.tsx'
 import { formatVnd } from '../../../shared/lib/money.ts'
+import { STORE_DOCUMENT_PROFILE } from '../../../shared/lib/storeProfile.ts'
 import type { PaymentVoucherDetailResponse } from '../types/paymentVoucher.types.ts'
 
 export type OfficialVoucherFormType = '01-TT' | '02-TT' | '05-TT' | 'UNC'
@@ -109,7 +110,8 @@ export function mapVoucherDetailToPrintData(voucher: PaymentVoucherDetailRespons
     reason: voucher.reason,
     attachedDocCount: voucher.attachedDocCount,
     attachedDocRefs: voucher.attachedDocRefs,
-    payerCompanyName: voucher.officialForm?.payerCompanyName ?? 'CÔNG TY TNHH AQUASUITE VIỆT NAM',
+    payerCompanyName: voucher.officialForm?.payerCompanyName ?? STORE_DOCUMENT_PROFILE.name,
+    payerCompanyAddress: STORE_DOCUMENT_PROFILE.address,
     payerBankName: voucher.officialForm?.payerBankName ?? voucher.cashAccountBankName,
     payerBankAccount: voucher.officialForm?.payerBankAccount ?? voucher.cashAccountBankNo,
     payerAccountHolder: voucher.officialForm?.payerAccountHolder ?? voucher.cashAccountHolder,
@@ -169,8 +171,8 @@ export function OfficialVoucherPrintModal({
   const circularInfo = CIRCULAR_META[circular]
   const dateLine = formatVietnameseDateLine(data.voucherDate)
   const amountWords = data.amountInWords?.trim() || formatVietnameseAmountWords(data.amount)
-  const companyName = data.payerCompanyName?.trim() || 'CÔNG TY TNHH AQUASUITE VIỆT NAM'
-  const companyAddress = data.payerCompanyAddress?.trim() || 'Hệ thống quản lý bán hàng & kho AquaSuite'
+  const companyName = data.payerCompanyName?.trim() || STORE_DOCUMENT_PROFILE.name
+  const companyAddress = data.payerCompanyAddress?.trim() || STORE_DOCUMENT_PROFILE.address
   const attachedCount = data.attachedDocCount ?? 0
 
   const signatureColumns =
@@ -287,6 +289,12 @@ export function OfficialVoucherPrintModal({
                 <span className="font-bold">Địa chỉ:</span>
                 <span className="flex-1 border-b border-dotted border-slate-600 px-1">
                   {companyAddress}
+                </span>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-bold">Điện thoại:</span>
+                <span className="flex-1 border-b border-dotted border-slate-600 px-1">
+                  {STORE_DOCUMENT_PROFILE.phones}
                 </span>
               </div>
             </div>
