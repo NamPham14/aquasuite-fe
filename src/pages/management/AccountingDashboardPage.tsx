@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { AccountingTaskCenterPage } from './AccountingTaskCenterPage.tsx'
 import {
   AlertTriangle,
   ArrowRight,
@@ -111,6 +112,11 @@ function formatCompactMoney(value: number): string {
 
 export function AccountingDashboardPage() {
   const { user } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab: 'overview' | 'tasks' = searchParams.get('tab') === 'tasks' ? 'tasks' : 'overview'
+  const setActiveTab = (next: 'overview' | 'tasks') => {
+    setSearchParams(next === 'tasks' ? { tab: 'tasks' } : {}, { replace: true })
+  }
   const filterHeadingId = useId()
   const cashflowHeadingId = useId()
   const alertsHeadingId = useId()
@@ -243,22 +249,59 @@ export function AccountingDashboardPage() {
               <FileSpreadsheet className="h-3.5 w-3.5 text-aqs-accent" aria-hidden="true" />
               Báo cáo tài chính
             </Link>
-            <Link
-              to="/app/accounting-tasks"
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-control bg-aqs-accent px-3 text-[12.5px] font-semibold text-white transition-colors hover:bg-aqs-accent-hover focus-visible:outline-2 focus-visible:outline-aqs-focus"
-            >
-              <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
-              Trung tâm công việc
-              {totalPendingInboxCount > 0 && (
-                <span className="ml-0.5 rounded-full bg-white/20 px-1.5 py-0.5 text-[11px] font-bold tabular-nums">
-                  {totalPendingInboxCount}
-                </span>
-              )}
-            </Link>
           </>
         }
       />
 
+      {/* Chuyển tab Tổng quan & Công việc cần xử lý */}
+      <div
+        role="tablist"
+        aria-label="Phân mục tổng quan kế toán"
+        className="flex flex-wrap gap-2 border-b border-aqs-border pb-2"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'overview'}
+          onClick={() => setActiveTab('overview')}
+          className={`inline-flex items-center gap-1.5 rounded-control px-3.5 py-2 text-xs font-semibold transition-colors ${
+            activeTab === 'overview'
+              ? 'bg-aqs-accent text-white'
+              : 'border border-aqs-border bg-aqs-surface text-aqs-ink-muted hover:bg-aqs-surface-subtle hover:text-aqs-ink'
+          }`}
+        >
+          <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+          Tổng quan &amp; Dòng tiền
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'tasks'}
+          onClick={() => setActiveTab('tasks')}
+          className={`inline-flex items-center gap-1.5 rounded-control px-3.5 py-2 text-xs font-semibold transition-colors ${
+            activeTab === 'tasks'
+              ? 'bg-aqs-accent text-white'
+              : 'border border-aqs-border bg-aqs-surface text-aqs-ink-muted hover:bg-aqs-surface-subtle hover:text-aqs-ink'
+          }`}
+        >
+          <ClipboardList className="h-3.5 w-3.5" aria-hidden="true" />
+          Công việc cần xử lý
+          {totalPendingInboxCount > 0 && (
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                activeTab === 'tasks' ? 'bg-white/20 text-white' : 'bg-aqs-danger-soft text-aqs-danger'
+              }`}
+            >
+              {totalPendingInboxCount}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {activeTab === 'tasks' ? (
+        <AccountingTaskCenterPage embedded />
+      ) : (
+        <>
       {/* Bộ lọc kỳ & quỹ */}
       <ManagementFilterCard
         headingId={filterHeadingId}
@@ -772,6 +815,8 @@ export function AccountingDashboardPage() {
               </ManagementPanel>
             </div>
           </div>
+        </>
+      )}
         </>
       )}
     </ManagementPageShell>

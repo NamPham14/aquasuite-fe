@@ -14,6 +14,10 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../../features/iam/hooks/useAuth.ts'
+import {
+  AccountingDocumentViewButton,
+  AccountingFileUploadField,
+} from '../../features/finance/components/AccountingFileUploadField.tsx'
 import { normalizeApiError } from '../../shared/api/apiError.ts'
 import { formatDateTime, formatVnd } from '../../shared/lib/money.ts'
 import { CodeChip, Notice, StatusBadge, type StatusTone } from '../../shared/ui/Badge.tsx'
@@ -1755,13 +1759,13 @@ function CreateSupplierInvoiceModal({
               className={managementFieldClass}
             />
           </ManagementFormField>
-          <ManagementFormField id="ci-attach" label="Link chứng từ scan (tùy chọn)">
-            <input
+          <ManagementFormField id="ci-attach" label="Bản scan Hóa đơn NCC (tùy chọn)">
+            <AccountingFileUploadField
               id="ci-attach"
-              maxLength={2000}
               value={attachmentUrl}
-              onChange={(e) => setAttachmentUrl(e.target.value)}
-              className={managementFieldClass}
+              onChange={setAttachmentUrl}
+              disabled={createState.isLoading}
+              placeholderLabel="Tải lên bản scan PDF hoặc ảnh hóa đơn (tối đa 5MB)"
             />
           </ManagementFormField>
           <ManagementFormField id="ci-note" label="Ghi chú">
@@ -1894,6 +1898,11 @@ function SupplierInvoiceDetailModal({
                   Số HĐ NCC: {inv.supplierInvoiceNo} {inv.invoiceSymbol ? `(${inv.invoiceSymbol})` : ''}
                 </div>
                 <div className="text-xs font-medium text-aqs-ink">{inv.supplierName}</div>
+                {inv.attachmentUrl && (
+                  <div className="mt-2">
+                    <AccountingDocumentViewButton fileUrl={inv.attachmentUrl} label="Xem bản scan HĐ" />
+                  </div>
+                )}
               </div>
               <div className="rounded-card border border-aqs-border bg-aqs-surface-subtle p-3">
                 <div className="text-[11px] font-bold text-aqs-ink-faint uppercase">PO &amp; GRN liên kết</div>

@@ -14,6 +14,10 @@ import {
 import { toast } from 'sonner'
 import { useAuth } from '../../features/iam/hooks/useAuth'
 import {
+  AccountingDocumentViewButton,
+  AccountingFileUploadField,
+} from '../../features/finance/components/AccountingFileUploadField'
+import {
   useAdjustOrReplaceElectronicInvoiceMutation,
   useGetElectronicInvoiceHistoryQuery,
   useGetSalesInvoicesQuery,
@@ -1457,16 +1461,14 @@ export function SalesInvoicesPage() {
 
                   <ManagementFormField
                     id="agreement-file-url"
-                    label="URL bản scan Biên bản"
+                    label="Bản scan Biên bản thỏa thuận (tùy chọn)"
                   >
-                    <input
+                    <AccountingFileUploadField
                       id="agreement-file-url"
-                      type="url"
                       value={agreementFileUrl}
-                      onChange={(e) => setAgreementFileUrl(e.target.value)}
-                      maxLength={2000}
-                      placeholder="https://..."
-                      className={managementFieldClass}
+                      onChange={setAgreementFileUrl}
+                      disabled={isAdjusting}
+                      placeholderLabel="Tải tệp PDF hoặc ảnh Biên bản đã ký (tối đa 5MB)"
                     />
                   </ManagementFormField>
                 </div>
@@ -1696,6 +1698,12 @@ export function SalesInvoicesPage() {
                                 <span>
                                   HĐ mới: <strong className="font-mono text-aqs-accent">{notice.resultingInvoiceCode}</strong>
                                 </span>
+                              )}
+                              {notice.agreementFileUrl && (
+                                <AccountingDocumentViewButton
+                                  fileUrl={notice.agreementFileUrl}
+                                  label="Xem bản scan Biên bản"
+                                />
                               )}
                             </div>
                           </article>

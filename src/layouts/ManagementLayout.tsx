@@ -31,7 +31,6 @@ import {
   Building2,
   BarChart3,
   PieChart,
-  ListTodo,
   PackageCheck,
   ClipboardList,
   ScrollText,
@@ -157,12 +156,6 @@ const NAV_ITEMS: { group: string; pinned?: boolean; items: NavItem[] }[] = [
         name: 'Tổng quan Kế toán',
         to: '/app/accounting-dashboard',
         icon: PieChart,
-        roles: ['ACCOUNTANT', 'SHOP_OWNER'],
-      },
-      {
-        name: 'Công việc Kế toán',
-        to: '/app/accounting-tasks',
-        icon: ListTodo,
         roles: ['ACCOUNTANT', 'SHOP_OWNER'],
       },
       {

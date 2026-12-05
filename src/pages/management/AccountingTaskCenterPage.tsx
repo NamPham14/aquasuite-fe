@@ -52,7 +52,7 @@ function formatDueOrDate(dueDate?: string | null, createdAt?: string | null): st
   return formatDateTime(createdAt)
 }
 
-export function AccountingTaskCenterPage() {
+export function AccountingTaskCenterPage({ embedded = false }: { embedded?: boolean } = {}) {
   const { user } = useAuth()
   const filterHeadingId = useId()
   const tableHeadingId = useId()
@@ -232,36 +232,8 @@ export function AccountingTaskCenterPage() {
     )
   }
 
-  return (
-    <ManagementPageShell>
-      <ManagementPageHeader
-        group="Kế toán & Tài chính"
-        breadcrumb="Trung tâm công việc"
-        title="Trung tâm công việc Kế toán"
-        description="Hộp thư đầu việc tổng hợp theo 7 nhóm nghiệp vụ: phê duyệt phiếu chi, thực chi, hoàn tiền, đối chiếu 3 chiều, công nợ đến hạn, xác minh chuyển khoản và hóa đơn điện tử."
-        actions={
-          <>
-            <Link
-              to="/app/accounting-dashboard"
-              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-control border border-aqs-border-strong bg-aqs-surface px-3 text-[12.5px] font-semibold text-aqs-ink transition-colors hover:bg-aqs-surface-subtle focus-visible:outline-2 focus-visible:outline-aqs-focus"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Bảng điều khiển
-            </Link>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              loading={isFetching}
-              icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
-              onClick={() => refetch()}
-            >
-              Làm mới
-            </Button>
-          </>
-        }
-      />
-
+  const content = (
+    <>
       {isError ? (
         <ErrorState
           sectionLabel="Trung tâm công việc Kế toán"
@@ -513,6 +485,43 @@ export function AccountingTaskCenterPage() {
           </ManagementPanel>
         </>
       )}
+    </>
+  )
+
+  if (embedded) {
+    return <div className="flex flex-col gap-5">{content}</div>
+  }
+
+  return (
+    <ManagementPageShell>
+      <ManagementPageHeader
+        group="Kế toán & Tài chính"
+        breadcrumb="Trung tâm công việc"
+        title="Trung tâm công việc Kế toán"
+        description="Hộp thư đầu việc tổng hợp theo 7 nhóm nghiệp vụ: phê duyệt phiếu chi, thực chi, hoàn tiền, đối chiếu 3 chiều, công nợ đến hạn, xác minh chuyển khoản và hóa đơn điện tử."
+        actions={
+          <>
+            <Link
+              to="/app/accounting-dashboard"
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-control border border-aqs-border-strong bg-aqs-surface px-3 text-[12.5px] font-semibold text-aqs-ink transition-colors hover:bg-aqs-surface-subtle focus-visible:outline-2 focus-visible:outline-aqs-focus"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Bảng điều khiển
+            </Link>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={isFetching}
+              icon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+              onClick={() => refetch()}
+            >
+              Làm mới
+            </Button>
+          </>
+        }
+      />
+      {content}
     </ManagementPageShell>
   )
 }

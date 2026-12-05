@@ -28,7 +28,6 @@ import { PaymentVerificationsPage } from '../pages/management/PaymentVerificatio
 import { PaymentAllocationsPage } from '../pages/management/PaymentAllocationsPage'
 import { SalesInvoicesPage } from '../pages/management/SalesInvoicesPage'
 import { AccountingDashboardPage } from '../pages/management/AccountingDashboardPage'
-import { AccountingTaskCenterPage } from '../pages/management/AccountingTaskCenterPage'
 import { PaymentVouchersPage } from '../pages/management/PaymentVouchersPage'
 import { AccountsPayablePage } from '../pages/management/AccountsPayablePage'
 import { FinancialReportsPage } from '../pages/management/FinancialReportsPage'
@@ -224,7 +223,7 @@ export const routeConfig: RouteObject[] = [
           { path: 'payment-allocations', element: <PaymentAllocationsPage /> },
           { path: 'invoices', element: <SalesInvoicesPage /> },
           { path: 'accounting-dashboard', element: <AccountingDashboardPage /> },
-          { path: 'accounting-tasks', element: <AccountingTaskCenterPage /> },
+          { path: 'accounting-tasks', element: <Navigate to="/app/accounting-dashboard?tab=tasks" replace /> },
           { path: 'payment-vouchers', element: <PaymentVouchersPage /> },
           { path: 'accounts-payable', element: <AccountsPayablePage /> },
           { path: 'financial-reports', element: <FinancialReportsPage /> },
