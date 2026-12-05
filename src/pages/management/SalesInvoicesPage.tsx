@@ -326,7 +326,7 @@ export function SalesInvoicesPage() {
       const matched = orderInvoices.find((inv) => inv.invoiceId === row.invoiceId)
       const items = (matched?.items ?? []).map((it) => ({
         name: it.description || it.sku || 'Sản phẩm',
-        unit: 'Cái',
+        unit: it.unit || 'Cái',
         quantity: Number(it.quantity || 0),
         unitPrice: Number(it.unitPrice || 0),
         discountAmount: Number(it.discountAmount || 0),

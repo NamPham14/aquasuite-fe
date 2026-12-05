@@ -49,6 +49,7 @@ interface EditableLine {
   variantId: string
   sku: string
   description: string
+  unit?: string | null
   quantity: number
   unitPrice: number
   discountAmount: number
@@ -165,6 +166,7 @@ export function OrderInvoicesModal({
         variantId: it.variantId,
         sku: it.sku || '',
         description: it.description || '',
+        unit: it.unit || null,
         quantity: Number(it.quantity || 1),
         unitPrice: Number(it.unitPrice || 0),
         discountAmount: Number(it.discountAmount || 0),
@@ -1152,7 +1154,7 @@ export function OrderInvoicesModal({
               const discountAmount = Number(it.discountAmount || 0)
               return {
                 name: it.description || it.sku || 'Sản phẩm',
-                unit: 'Cái',
+                unit: it.unit || 'Cái',
                 quantity: qty,
                 unitPrice,
                 discountAmount,

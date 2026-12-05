@@ -264,6 +264,7 @@ export interface SalesInvoiceItemResponse {
   variantId: string
   sku?: string | null
   description?: string | null
+  unit?: string | null
   quantity: number
   unitPrice: number
   discountAmount: number
