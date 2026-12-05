@@ -8,6 +8,7 @@ import {
   Link2,
   Lock,
   Mail,
+  Printer,
   RefreshCw,
   Send,
 } from 'lucide-react'
@@ -23,10 +24,16 @@ import {
   useGetSalesInvoicesQuery,
   useGetSalesInvoiceStatsQuery,
   useIssueElectronicInvoiceMutation,
+  useLazyGetOrderInvoicesQuery,
+  useLazyGetSalesOrderByIdQuery,
   useLinkElectronicInvoiceMutation,
   useSendElectronicInvoiceEmailMutation,
   useSubmitNotice04SsMutation,
 } from '../../features/sales/api/salesOrderApi'
+import {
+  SalesInvoicePrintModal,
+  type StoreInvoicePrintData,
+} from '../../features/sales/components/SalesInvoicePrintModal'
 import type {
   EInvoiceActionType,
   EInvoiceAdapterProvider,
@@ -170,6 +177,10 @@ export function SalesInvoicesPage() {
   const [page, setPage] = useState(0)
 
   const [activeModal, setActiveModal] = useState<ActiveInvoiceModal | null>(null)
+  const [printInvoiceData, setPrintInvoiceData] = useState<StoreInvoicePrintData | null>(null)
+  const [loadingPrintInvoiceId, setLoadingPrintInvoiceId] = useState<string | null>(null)
+  const [triggerOrderInvoices] = useLazyGetOrderInvoicesQuery()
+  const [triggerOrderDetail] = useLazyGetSalesOrderByIdQuery()
 
   // Manual link form state
   const [providerCode, setProviderCode] = useState('MISA')
@@ -303,6 +314,44 @@ export function SalesInvoicesPage() {
   const openHistoryModal = (invoice: SalesInvoiceListItemResponse) => {
     resetModalErrors()
     setActiveModal({ type: 'history', invoice })
+  }
+
+  const openStoreInvoicePrint = async (row: SalesInvoiceListItemResponse) => {
+    setLoadingPrintInvoiceId(row.invoiceId)
+    try {
+      const [orderInvoices, orderDetail] = await Promise.all([
+        triggerOrderInvoices(row.orderId).unwrap().catch(() => []),
+        triggerOrderDetail(row.orderId).unwrap().catch(() => null),
+      ])
+      const matched = orderInvoices.find((inv) => inv.invoiceId === row.invoiceId)
+      const items = (matched?.items ?? []).map((it) => ({
+        name: it.description || it.sku || 'Sản phẩm',
+        unit: 'Cái',
+        quantity: Number(it.quantity || 0),
+        unitPrice: Number(it.unitPrice || 0),
+        discountAmount: Number(it.discountAmount || 0),
+        lineTotal: Number(it.lineTotal || 0),
+      }))
+      setPrintInvoiceData({
+        invoiceCode: matched?.invoiceCode || row.invoiceCode,
+        invoiceDate: matched?.issuedAt || matched?.issueDate || row.issueDate,
+        status: matched?.status || row.status,
+        customerName: orderDetail?.customerName || row.customerName,
+        customerPhone: orderDetail?.customerPhone || row.customerPhone,
+        customerAddress: orderDetail?.deliveryAddress || '',
+        subtotal: Number(matched?.subtotal ?? row.subtotal ?? 0),
+        discountAmount: Number(matched?.discountAmount ?? row.discountAmount ?? 0),
+        taxAmount: Number(matched?.taxAmount ?? row.taxAmount ?? 0),
+        totalAmount: Number(matched?.totalAmount ?? row.totalAmount ?? 0),
+        previousDebt: Number(orderDetail?.remainingDebtAmount ?? 0),
+        note: matched?.note || orderDetail?.note || '',
+        items,
+      })
+    } catch {
+      toast.error('Không thể tải chi tiết hóa đơn để in.')
+    } finally {
+      setLoadingPrintInvoiceId(null)
+    }
   }
 
   const handleLinkSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -639,6 +688,19 @@ export function SalesInvoicesPage() {
 
         return (
           <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {row.status !== 'CANCELLED' && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                icon={<Printer />}
+                loading={loadingPrintInvoiceId === row.invoiceId}
+                title="Xem và in mẫu Hóa đơn bán hàng / Hóa đơn tạm tính (NPP Thám Vân)"
+                onClick={() => void openStoreInvoicePrint(row)}
+              >
+                In hóa đơn
+              </Button>
+            )}
             {hasEInvoice && (
               <>
                 <Button
@@ -1868,6 +1930,15 @@ export function SalesInvoicesPage() {
                   Xử lý sai sót
                 </Button>
               )}
+              <Button
+                type="button"
+                variant="secondary"
+                icon={<Printer />}
+                loading={loadingPrintInvoiceId === activeModal.invoice.invoiceId}
+                onClick={() => void openStoreInvoicePrint(activeModal.invoice)}
+              >
+                In hóa đơn cửa hàng
+              </Button>
               <Link
                 to={`/app/orders/${activeModal.invoice.orderId}`}
                 className="inline-flex h-9 items-center justify-center gap-1.5 rounded-control border border-aqs-border bg-aqs-surface px-3.5 text-xs font-medium text-aqs-ink hover:bg-aqs-surface-subtle"
@@ -1880,6 +1951,13 @@ export function SalesInvoicesPage() {
             </div>
           </div>
         </ManagementDialog>
+      )}
+
+      {printInvoiceData && (
+        <SalesInvoicePrintModal
+          data={printInvoiceData}
+          onClose={() => setPrintInvoiceData(null)}
+        />
       )}
     </ManagementPageShell>
   )

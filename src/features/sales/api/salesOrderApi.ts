@@ -461,6 +461,7 @@ export const salesOrderApi = baseApi.injectEndpoints({
 export const {
   useGetSalesOrdersQuery,
   useGetSalesOrderByIdQuery,
+  useLazyGetSalesOrderByIdQuery,
   useCreateSalesOrderMutation,
   useGetCustomerCreditSummaryQuery,
   useLazyGetCustomerCreditSummaryQuery,
@@ -475,6 +476,7 @@ export const {
   useGetSalesInvoiceStatsQuery,
   useLinkElectronicInvoiceMutation,
   useGetOrderInvoicesQuery,
+  useLazyGetOrderInvoicesQuery,
   useCreateDraftInvoiceMutation,
   useUpdateDraftInvoiceMutation,
   useIssueSalesInvoiceMutation,
