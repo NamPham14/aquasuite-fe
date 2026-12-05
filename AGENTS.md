@@ -20,7 +20,7 @@
 - Mỗi work item cần theo dõi dùng một Delivery Brief tại `.agent/work/<WORK_ID>.md` theo [workflow](docs/workflow/feature-delivery.md). Plan, tiến độ và review nằm trong cùng file; không tạo các thư mục workflow khác.
 - Quick Command `CODEX_PLAN`, `ANTI_DEV`, `CODEX_REVIEW` là cấu hình global; không sửa hoặc sao chép prompt của chúng vào repo. Áp dụng vai trò và các trạng thái theo workflow dự án.
 - Trước thay đổi, kiểm tra `git status` và bảo toàn mọi thay đổi chưa commit. Không tự commit, push hoặc chạy lệnh hủy thay đổi/lịch sử Git khi chưa được yêu cầu rõ.
-- Kiểm tra phù hợp với thay đổi: `npm run lint`, `npm run build`, và kiểm tra luồng liên quan khi khả thi. Repo hiện chưa khai báo script test; không báo test đã chạy nếu chưa có. Ghi rõ kết quả, lỗi có sẵn và phần chưa kiểm tra.
+- Kiểm tra phù hợp với thay đổi: `npm run lint`, `npm test`, `npm run build`, và kiểm tra luồng liên quan khi khả thi. Không báo kiểm tra đã chạy nếu chưa thực thi. Ghi rõ kết quả, lỗi có sẵn và phần chưa kiểm tra.
 - Review ưu tiên tính đúng đắn, contract API, phân quyền, regression, trạng thái UI, accessibility và bằng chứng kiểm tra. Báo finding có vị trí và tác động cụ thể.
 
 ## Quản lý tài liệu

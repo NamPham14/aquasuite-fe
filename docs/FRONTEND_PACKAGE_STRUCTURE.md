@@ -7,84 +7,84 @@ Tài liệu này mô tả cấu trúc package đề xuất cho mã nguồn Front
 ```text
 src/                                    # Mã nguồn Frontend AquaSuite
 │
-├── app/                                # Cấu hình và khởi tạo toàn bộ ứng dụng
-│   ├── App.tsx                         # Component gốc của ứng dụng React
+├── main.tsx                            # Entry point mount React & Redux Provider
+├── App.tsx                             # Component gốc của ứng dụng React
+├── index.css                           # Entry point global styles (Tailwind CSS 4)
+│
+├── app/                                # Cấu hình điều hướng và store toàn ứng dụng
 │   ├── router.tsx                      # Khai báo URL, điều hướng và bảo vệ route
-│   ├── providers.tsx                   # Khai báo các Provider dùng chung
 │   └── store.ts                        # Cấu hình Redux Store và RTK Query
 │
 ├── assets/                             # Tài nguyên tĩnh được import trong mã nguồn
-│   ├── images/                         # Logo, banner, ảnh nền và ảnh placeholder
-│   ├── icons/                          # Icon SVG, PNG riêng của ứng dụng
-│   ├── fonts/                          # Font chữ lưu trữ cục bộ
 │   └── styles/                         # Design System toàn cục (Tailwind CSS 4)
 │       ├── tokens.css                  # Semantic design tokens (@theme) & --ux-* bridge
 │       └── motion.css                  # Keyframes dùng chung & prefers-reduced-motion
 │
 ├── layouts/                            # Bố cục giao diện dùng chung
-│   ├── SalesLayout.tsx                 # Bố cục trang bán hàng cho khách hàng
+│   ├── SalesLayout.tsx                 # Bố cục trang bán hàng và tài khoản khách hàng
 │   ├── ManagementLayout.tsx            # Bố cục trang quản lý cho nhân viên/chủ shop
-│   ├── AuthLayout.tsx                  # Bố cục trang đăng nhập và xác thực
+│   ├── AuthLayout.tsx                  # Bố cục trang đăng nhập và đăng ký
 │   └── index.ts                        # Export các Layout để sử dụng
 │
 ├── pages/                              # Các màn hình tương ứng với URL
 │   │
 │   ├── sales/                          # Nhóm trang mua hàng dành cho khách hàng
-│   │   ├── HomePage.tsx                # Trang chủ cửa hàng
-│   │   ├── ProductsPage.tsx            # Trang danh sách sản phẩm
+│   │   ├── CustomerHomePage.tsx        # Trang chủ storefront
 │   │   ├── ProductDetailPage.tsx       # Trang chi tiết sản phẩm
 │   │   ├── CartPage.tsx                # Trang giỏ hàng
-│   │   ├── CheckoutPage.tsx            # Trang đặt hàng và chọn phương thức thanh toán
-│   │   ├── MyOrdersPage.tsx            # Danh sách đơn hàng của khách
-│   │   └── OrderDetailPage.tsx         # Chi tiết và trạng thái đơn hàng
+│   │   ├── CheckoutPage.tsx            # Trang đặt hàng và thanh toán
+│   │   └── CheckoutResultPage.tsx      # Trang kết quả thanh toán (PayOS)
 │   │
-│   ├── management/                     # Nhóm trang quản trị và vận hành cửa hàng
-│   │   ├── DashboardPage.tsx           # Trang tổng quan hoạt động kinh doanh
-│   │   ├── ProductsPage.tsx            # Trang quản lý sản phẩm
-│   │   ├── CategoriesPage.tsx          # Trang quản lý danh mục sản phẩm
-│   │   ├── BrandsPage.tsx              # Trang quản lý thương hiệu
-│   │   ├── CustomersPage.tsx           # Trang quản lý thông tin khách hàng
-│   │   ├── OrdersPage.tsx              # Trang quản lý đơn bán hàng
-│   │   ├── InventoryPage.tsx           # Trang quản lý tồn kho
-│   │   ├── PaymentsPage.tsx            # Trang quản lý thanh toán và công nợ
-│   │   ├── UsersPage.tsx               # Trang quản lý tài khoản người dùng
-│   │   ├── RolesPage.tsx               # Trang quản lý vai trò
-│   │   └── PermissionsPage.tsx         # Trang quản lý quyền truy cập
+│   ├── customer/                       # Nhóm trang tự phục vụ của khách hàng đã đăng nhập
+│   │   ├── CustomerProfilePage.tsx     # Hồ sơ, địa chỉ, đơn hàng và công nợ cá nhân
+│   │   └── MyWarrantyTicketsPage.tsx   # Danh sách yêu cầu bảo hành của khách
+│   │
+│   ├── management/                     # Nhóm trang quản trị và vận hành (/app/*)
+│   │   ├── DashboardPage.tsx           # Tổng quan hoạt động kinh doanh
+│   │   ├── ProductsPage.tsx / ProductVariantsPage.tsx / CategoriesPage.tsx / BrandsPage.tsx / CombosPage.tsx
+│   │   ├── QuotationsPage.tsx (+ Create/Detail/Edit)
+│   │   ├── OrdersPage.tsx / POSOrderCreatePage.tsx / OrderDetailPage.tsx / OrderModificationRequestsPage.tsx
+│   │   ├── DepositsPage.tsx            # Quản lý cọc và giữ hàng (UC-29 / UC-36)
+│   │   ├── InventoryPage.tsx           # Tồn kho và ngưỡng an toàn
+│   │   ├── PurchaseOrdersPage.tsx (+ Create/Detail/Edit)
+│   │   ├── DeliveriesPage.tsx / DeliveryDetailPage.tsx
+│   │   ├── CustomerDebtsPage.tsx / CustomerDebtDetailPage.tsx / CreditProfileApprovalsPage.tsx
+│   │   ├── PaymentVerificationsPage.tsx / PaymentAllocationsPage.tsx / CodCollectionsPage.tsx
+│   │   ├── WarrantyPoliciesPage.tsx / WarrantyRecordsPage.tsx / WarrantyRecordDetailPage.tsx / WarrantyTicketsPage.tsx
+│   │   └── UsersPage.tsx / RolesPage.tsx / PermissionsPage.tsx / SystemInfoPage.tsx
 │   │
 │   ├── auth/                           # Nhóm trang xác thực người dùng
 │   │   ├── LoginPage.tsx               # Trang đăng nhập
-│   │   ├── ForgotPasswordPage.tsx      # Trang yêu cầu khôi phục mật khẩu
-│   │   └── ResetPasswordPage.tsx       # Trang đặt lại mật khẩu
+│   │   └── CustomerRegisterPage.tsx    # Trang đăng ký khách hàng (OTP email)
 │   │
-│   ├── NotFoundPage.tsx                # Trang lỗi 404: Không tìm thấy URL
-│   └── NotForbidden.tsx                # Trang lỗi 403: Không có quyền truy cập
+│   └── NotFoundPage.tsx                # Trang lỗi 404: Không tìm thấy URL
 │
 ├── features/                           # Các module chức năng theo nghiệp vụ
 │   ├── iam/                            # Xác thực, tài khoản, vai trò và phân quyền
-│   ├── catalog/                        # Sản phẩm, danh mục, thương hiệu, biến thể
-│   ├── crm/                            # Khách hàng, địa chỉ và dự án khách hàng
-│   ├── sales/                          # Giỏ hàng, báo giá và đơn bán hàng
-│   ├── inventory/                      # Tồn kho, nhập hàng và kiểm kê
-│   ├── fulfillment/                    # Xuất kho, điều phối và giao hàng
-│   ├── servicedesk/                    # Bảo hành và công việc kỹ thuật
-│   ├── finance/                        # Thanh toán, công nợ và đối soát
-│   ├── intelligence/                   # Dashboard, báo cáo và thống kê
-│   ├── audit/                          # Nhật ký hoạt động và lịch sử thay đổi
-│   └── aiadvisor/                      # Tư vấn sản phẩm bằng AI
+│   ├── catalog/                        # Sản phẩm, danh mục, thương hiệu, biến thể, combo
+│   ├── customer/                       # Hồ sơ khách hàng, địa chỉ, công nợ tự phục vụ
+│   ├── sales/                          # Giỏ hàng, báo giá, đơn bán hàng, giữ hàng, sửa/hủy đơn
+│   ├── inventory/                      # Tồn kho và kiểm soát ngưỡng an toàn
+│   ├── purchasing/                     # Nhà cung cấp, đơn nhập hàng (PO) và nhập kho (GRN)
+│   ├── fulfillment/                    # Phiếu xuất kho, điều phối và giao hàng
+│   ├── servicedesk/                    # Chính sách bảo hành, sổ bảo hành và phiếu bảo hành
+│   ├── finance/                        # Thanh toán, đối soát, phân bổ, công nợ và COD
+│   └── audit/                          # Nhật ký hoạt động và lịch sử thay đổi
 │
 └── shared/                             # Thành phần kỹ thuật dùng chung
     │
     ├── api/                            # Hạ tầng giao tiếp REST API với Backend
-    │   ├── baseApi.ts                  # Cấu hình base URL và RTK Query API
+    │   ├── apiBaseUrl.ts               # Resolve base URL từ env
+    │   ├── baseApi.ts                  # Cấu hình RTK Query API
     │   ├── reauthBaseQuery.ts          # Xử lý refresh token khi hết hạn
+    │   ├── authActions.ts              # Action đồng bộ trạng thái auth
     │   ├── apiError.ts                 # Chuẩn hóa và xử lý lỗi API
-    │   └── types.ts                    # Kiểu dữ liệu chung của API
+    │   ├── types.ts                    # Kiểu dữ liệu chung của API
+    │   └── index.ts
     │
-    ├── ui/                             # Shared UI hợp nhất (Button, Badge, FeedbackStates, ManagementPage/Table/Dialog/RowActions)
-    ├── hooks/                          # React Hook dùng chung
-    ├── lib/                            # Hàm tiện ích: format, date, validation
-    ├── config/                         # Cấu hình môi trường, route, constants
-    └── types/                          # Kiểu dữ liệu TypeScript dùng chung
+    ├── ui/                             # Shared UI hợp nhất (Button, Badge, FeedbackStates, ManagementPage/Table/Dialog/RowActions, AdminCommandPalette)
+    ├── lib/                            # Hàm tiện ích: format tiền tệ (`money.ts`), lưu token (`tokenStorage.ts`)
+    └── types/                          # Kiểu dữ liệu TypeScript dùng chung (`entity.types.ts`)
 ```
 
 ## 2. Cấu trúc bên trong một feature

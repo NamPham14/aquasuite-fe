@@ -31,6 +31,7 @@ Quy tắc bắt buộc:
 | Bảng dữ liệu, skeleton tải dữ liệu, danh sách mobile, phân trang | `ManagementTable`, `ManagementTableColumn<T>`, `ManagementTableSkeleton`, `ManagementMobileList`, `ManagementPagination` | `src/shared/ui/ManagementTable.tsx` |
 | Nhóm nút thao tác từng dòng (Xem/Sửa/Xóa/Gán quyền/Gỡ quyền) | `ManagementRowActions`, `ManagementActionButton` | `src/shared/ui/ManagementRowActions.tsx` |
 | Hộp thoại native `<dialog>`, form, trường nhập liệu, hộp thoại xác nhận xóa (`#436`) | `ManagementDialog`, `ManagementForm`, `ManagementFormField`, `managementFieldClass`, `DeleteConfirmDialog` | `src/shared/ui/ManagementDialog.tsx` |
+| Bảng lệnh điều hướng nhanh theo bàn phím cho khu vực quản trị | `AdminCommandPalette`, `CommandPaletteRouteItem` | `src/shared/ui/AdminCommandPalette.tsx` |
 
 Các trang mẫu chuẩn đang sử dụng đầy đủ hệ thống này:
 - [Sản phẩm](../src/pages/management/ProductsPage.tsx)

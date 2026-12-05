@@ -6,6 +6,7 @@ import {
   Download,
   FileText,
   Inbox,
+  Printer,
   ReceiptText,
   RotateCcw,
   Search,
@@ -36,6 +37,7 @@ import {
 } from '../../features/sales/api/salesOrderApi.ts'
 import { normalizeApiError } from '../../shared/api/apiError.ts'
 import { formatDateTime, formatVnd } from '../../shared/lib/money.ts'
+import { OfficialVoucherPrintModal, type OfficialVoucherPrintData } from '../../features/finance/components/OfficialVoucherPrintModal.tsx'
 
 type ReceiptTabView = 'UNALLOCATED' | 'ALLOCATED' | 'ALL'
 type PeriodFilter = 'all' | 'month' | 'last30' | 'prevMonth' | 'custom'
@@ -176,6 +178,7 @@ export function PaymentAllocationsPage() {
   } | null>(null)
   const [reverseReason, setReverseReason] = useState('')
   const [voucherModal, setVoucherModal] = useState<CreatedVoucherState | null>(null)
+  const [officialPrintData, setOfficialPrintData] = useState<OfficialVoucherPrintData | null>(null)
 
   const [reverseAllocation, reverseState] = useReversePaymentAllocationMutation()
 
@@ -1036,7 +1039,34 @@ export function PaymentAllocationsPage() {
           receipt={detailReceipt}
           customerLabel={resolveCustomerLabel(detailReceipt.orderId, detailReceipt.customerId)}
           orderLabel={resolveOrderLabel(detailReceipt.orderId)}
+          onOpenOfficialPrint={() => {
+            const cLabel = resolveCustomerLabel(detailReceipt.orderId, detailReceipt.customerId)
+            const oLabel = resolveOrderLabel(detailReceipt.orderId)
+            setOfficialPrintData({
+              voucherCode: detailReceipt.receiptCode,
+              voucherDate: detailReceipt.receivedAt,
+              amount: detailReceipt.receiptAmount,
+              debitAccount: (detailReceipt.paymentMethod ?? '').toUpperCase() === 'CASH' ? '111' : '112',
+              creditAccount: '131',
+              counterpartyName: cLabel,
+              reason: `Thu tiền đơn hàng ${oLabel} (${paymentMethodLabel(detailReceipt.paymentMethod)})`,
+              attachedDocCount: 1,
+              attachedDocRefs: oLabel,
+              createdByName: 'Kế toán',
+              footerNote: `Nguồn ghi nhận: ${paymentSourceLabel(detailReceipt.paymentMethod)} · Thời điểm: ${formatDateTime(detailReceipt.receivedAt)}`,
+            })
+            setDetailReceiptId(null)
+          }}
           onClose={() => setDetailReceiptId(null)}
+        />
+      )}
+
+      {/* Modal In Mẫu 01-TT chuẩn Thông tư 99/2025/TT-BTC & 133/2016/TT-BTC */}
+      {officialPrintData && (
+        <OfficialVoucherPrintModal
+          formType="01-TT"
+          data={officialPrintData}
+          onClose={() => setOfficialPrintData(null)}
         />
       )}
 
@@ -1746,11 +1776,13 @@ function OriginalReceiptModal({
   receipt,
   customerLabel,
   orderLabel,
+  onOpenOfficialPrint,
   onClose,
 }: {
   receipt: PaymentAllocationReceipt
   customerLabel: string
   orderLabel: string
+  onOpenOfficialPrint: () => void
   onClose: () => void
 }) {
   const d = new Date(receipt.receivedAt)
@@ -1896,6 +1928,10 @@ function OriginalReceiptModal({
         </div>
 
         <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={onOpenOfficialPrint} className={secondaryBtn}>
+            <Printer className="h-3.5 w-3.5" />
+            In Mẫu 01-TT (TT99 / TT133)
+          </button>
           <button type="button" onClick={onClose} className={secondaryBtn}>
             Đóng
           </button>

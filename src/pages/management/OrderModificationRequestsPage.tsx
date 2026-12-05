@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Check, ChevronLeft, Eye, FileText, Mail, Plus, ReceiptText, Search, Send, X } from 'lucide-react'
+import { Check, ChevronLeft, Eye, FileText, Mail, Plus, ReceiptText, Search, Send, Wallet, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { normalizeApiError } from '../../shared/api/apiError.ts'
 import { ManagementDialog, managementFieldClass } from '../../shared/ui/ManagementDialog.tsx'
@@ -25,6 +25,7 @@ import {
   useGetSalesOrdersQuery,
 } from '../../features/sales/api/salesOrderApi.ts'
 import { useGetDeliveriesQuery } from '../../features/fulfillment/api/deliveryApi.ts'
+import { useGetPaymentVoucherByRefundQuery } from '../../features/finance/api/paymentVoucherApi.ts'
 import { deliveryStatuses } from '../../features/fulfillment/types/delivery.types.ts'
 import type {
   CreateOrderModificationItemPayload,
@@ -165,6 +166,9 @@ function OrderModificationRequestDetail({ requestId }: { requestId: string }) {
   const replacementInvoicesQuery = useGetOrderInvoicesQuery(request?.replacementOrderId ?? '', { skip: !request?.replacementOrderId })
   const paymentsQuery = useGetOrderPaymentSummaryQuery(request?.orderId ?? '', { skip: !request })
   const deliveriesQuery = useGetDeliveriesQuery({ page: 0, size: 20, orderId: request?.orderId ?? '' }, { skip: !request })
+  const refundVoucherQuery = useGetPaymentVoucherByRefundQuery(request?.refundTransactionId ?? '', {
+    skip: !request?.refundTransactionId,
+  })
   const [decision, setDecision] = useState<'approve' | 'reject' | null>(null)
   const [recordTax, setRecordTax] = useState(false)
   const [sendEmail, { isLoading: isSendingEmail }] = useSendOrderModificationResultEmailMutation()
@@ -192,13 +196,47 @@ function OrderModificationRequestDetail({ requestId }: { requestId: string }) {
       <Panel title="Phiếu xuất kho & giao hàng"><p className="mb-3 text-xs text-slate-500">Danh sách tra cứu theo đơn hàng; luồng xử lý yêu cầu đổi / hủy không tự động hủy hay tạo phiếu giao mới.</p>{deliveriesQuery.isLoading ? <p className="text-sm text-slate-500">Đang tải phiếu giao…</p> : deliveries.length ? <div className="space-y-2">{deliveries.map((delivery) => <Link key={delivery.deliveryId} to={`/app/deliveries/${delivery.deliveryId}`} className="block rounded-lg border border-slate-200 p-3 hover:border-sky-300 hover:bg-sky-50"><div className="flex justify-between gap-3"><span className="font-mono font-bold text-sky-800">{delivery.deliveryCode}</span><span className="text-xs font-semibold text-slate-700">{deliveryStatuses[delivery.deliveryStatus]}</span></div><p className="mt-1 text-xs text-slate-500">Phiếu xuất theo hóa đơn {shortId(delivery.salesInvoiceId)} · {delivery.deliveryAddress}</p></Link>)}</div> : <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">Chưa có phiếu xuất kho hoặc phiếu giao hàng cho đơn này.</p>}</Panel>
     </section>
 
-    <section className="flex flex-wrap justify-end gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <Link to={`/app/orders/${request.orderId}`} className={secondaryButton}><ReceiptText className="h-4 w-4" />Mở đơn & hóa đơn</Link>
-      {pendingReview && canReview && <><button type="button" onClick={() => setDecision('reject')} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50"><X className="h-4 w-4" />Từ chối</button>{canApprove ? <button type="button" onClick={() => setDecision('approve')} className={primaryButton}><Check className="h-4 w-4" />Duyệt yêu cầu</button> : <span className="self-center text-xs text-slate-500">Đổi hàng hoặc hủy đơn thuộc quyền duyệt của Chủ cửa hàng.</span>}</>}
-      {pendingReview && !canReview && <p className="self-center text-xs text-slate-500">Kế toán chỉ ghi nhận kết quả hóa đơn/hoàn tiền sau khi yêu cầu đã được duyệt.</p>}
-      {pendingTax && isAccountant && <button type="button" onClick={() => setRecordTax(true)} className={primaryButton}><FileText className="h-4 w-4" />Ghi kết quả hóa đơn</button>}
-      {pendingTax && !isAccountant && <p className="self-center text-xs text-orange-700">Đang chờ Kế toán ghi kết quả hóa đơn điều chỉnh/thay thế và hoàn tiền (nếu có).</p>}
-      {canEmail && <button type="button" disabled={isSendingEmail} onClick={async () => { try { await sendEmail(request.id).unwrap(); toast.success('Đã tiếp nhận yêu cầu gửi email kết quả.') } catch (error) { toast.error(normalizeApiError(error).message) } }} className={secondaryButton}><Mail className="h-4 w-4" />{isSendingEmail ? 'Đang gửi…' : 'Gửi email kết quả'}</button>}
+    <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      {request.refundTransactionId ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
+          <span className="font-semibold text-slate-900">Phiếu chi hoàn tiền (UC-26):</span>
+          {refundVoucherQuery.isLoading ? (
+            <span className="text-slate-500">Đang kiểm tra phiếu chi liên kết…</span>
+          ) : refundVoucherQuery.data ? (
+            <>
+              <CodeChip>{refundVoucherQuery.data.voucherCode}</CodeChip>
+              <StatusBadge
+                tone={
+                  refundVoucherQuery.data.status === 'PAID'
+                    ? 'positive'
+                    : refundVoucherQuery.data.status === 'REJECTED' || refundVoucherQuery.data.status === 'VOIDED'
+                      ? 'danger'
+                      : 'warning'
+                }
+              >
+                {refundVoucherQuery.data.status}
+              </StatusBadge>
+              <span className="tabular-nums font-semibold">{money(refundVoucherQuery.data.amount)}</span>
+            </>
+          ) : (
+            <span className="text-amber-700">Chưa lập phiếu chi hoàn tiền (đang chờ xuất quỹ).</span>
+          )}
+          <Link to="/app/payment-vouchers" className={secondaryButton}>
+            <Wallet className="h-4 w-4" />
+            Mở Phiếu chi &amp; Hoàn tiền
+          </Link>
+        </div>
+      ) : (
+        <div />
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Link to={`/app/orders/${request.orderId}`} className={secondaryButton}><ReceiptText className="h-4 w-4" />Mở đơn & hóa đơn</Link>
+        {pendingReview && canReview && <><button type="button" onClick={() => setDecision('reject')} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50"><X className="h-4 w-4" />Từ chối</button>{canApprove ? <button type="button" onClick={() => setDecision('approve')} className={primaryButton}><Check className="h-4 w-4" />Duyệt yêu cầu</button> : <span className="self-center text-xs text-slate-500">Đổi hàng hoặc hủy đơn thuộc quyền duyệt của Chủ cửa hàng.</span>}</>}
+        {pendingReview && !canReview && <p className="self-center text-xs text-slate-500">Kế toán chỉ ghi nhận kết quả hóa đơn/hoàn tiền sau khi yêu cầu đã được duyệt.</p>}
+        {pendingTax && isAccountant && <button type="button" onClick={() => setRecordTax(true)} className={primaryButton}><FileText className="h-4 w-4" />Ghi kết quả hóa đơn</button>}
+        {pendingTax && !isAccountant && <p className="self-center text-xs text-orange-700">Đang chờ Kế toán ghi kết quả hóa đơn điều chỉnh/thay thế và hoàn tiền (nếu có).</p>}
+        {canEmail && <button type="button" disabled={isSendingEmail} onClick={async () => { try { await sendEmail(request.id).unwrap(); toast.success('Đã tiếp nhận yêu cầu gửi email kết quả.') } catch (error) { toast.error(normalizeApiError(error).message) } }} className={secondaryButton}><Mail className="h-4 w-4" />{isSendingEmail ? 'Đang gửi…' : 'Gửi email kết quả'}</button>}
+      </div>
     </section>
     <ActivityLogPanel entityType="ORDER_MODIFICATION_REQUEST" entityId={request.id} title="Nhật ký hoạt động" description="Lịch sử xử lý yêu cầu đổi / hủy đơn, được ghi nhận tự động sau khi giao dịch nghiệp vụ hoàn tất." />
     {decision && <DecisionDialog request={request} mode={decision} onClose={() => setDecision(null)} onSuccess={() => setDecision(null)} />}

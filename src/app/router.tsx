@@ -26,6 +26,12 @@ import { CustomerDebtDetailPage } from '../pages/management/CustomerDebtDetailPa
 import { CreditProfileApprovalsPage } from '../pages/management/CreditProfileApprovalsPage'
 import { PaymentVerificationsPage } from '../pages/management/PaymentVerificationsPage'
 import { PaymentAllocationsPage } from '../pages/management/PaymentAllocationsPage'
+import { SalesInvoicesPage } from '../pages/management/SalesInvoicesPage'
+import { AccountingDashboardPage } from '../pages/management/AccountingDashboardPage'
+import { AccountingTaskCenterPage } from '../pages/management/AccountingTaskCenterPage'
+import { PaymentVouchersPage } from '../pages/management/PaymentVouchersPage'
+import { AccountsPayablePage } from '../pages/management/AccountsPayablePage'
+import { FinancialReportsPage } from '../pages/management/FinancialReportsPage'
 import { CodCollectionsPage } from '../pages/management/CodCollectionsPage'
 import { WarrantyPoliciesPage } from '../pages/management/WarrantyPoliciesPage'
 import { QuotationsPage } from '../pages/management/QuotationsPage'
@@ -216,6 +222,12 @@ export const routeConfig: RouteObject[] = [
           { path: 'customer-debts/credit-approvals', element: <CreditProfileApprovalsPage /> },
           { path: 'payment-verifications', element: <PaymentVerificationsPage /> },
           { path: 'payment-allocations', element: <PaymentAllocationsPage /> },
+          { path: 'invoices', element: <SalesInvoicesPage /> },
+          { path: 'accounting-dashboard', element: <AccountingDashboardPage /> },
+          { path: 'accounting-tasks', element: <AccountingTaskCenterPage /> },
+          { path: 'payment-vouchers', element: <PaymentVouchersPage /> },
+          { path: 'accounts-payable', element: <AccountsPayablePage /> },
+          { path: 'financial-reports', element: <FinancialReportsPage /> },
           { path: 'cod-collections', element: <CodCollectionsPage /> },
           { path: 'issue-notes', element: <IssueNotesPage /> },
           { path: 'deliveries', element: <DeliveriesPage /> },

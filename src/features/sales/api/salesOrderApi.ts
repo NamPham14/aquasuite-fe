@@ -1,18 +1,29 @@
 import { baseApi } from '../../../shared/api/baseApi.ts'
 import type { PageResponse } from '../../../shared/api/types.ts'
 import type {
+  AdjustOrReplaceEInvoiceRequest,
   ConfirmOnlineOrderRequest,
   CreateDraftInvoiceRequest,
+  CreateNotice04SsRequest,
   CreateSalesOrderRequest,
   CreditCheckRequest,
   CreditCheckResponse,
   CustomerCreditSummaryResponse,
+  EInvoiceComplianceHistoryResponse,
+  EInvoiceErrorNoticeResponse,
+  EInvoiceIntegrationLogResponse,
+  IssueElectronicInvoiceRequest,
+  LinkElectronicInvoiceRequest,
   OrderPaymentSummaryResponse,
   RejectOnlineOrderRequest,
+  SalesInvoiceListItemResponse,
   SalesInvoiceResponse,
+  SalesInvoiceSearchParams,
+  SalesInvoiceStatsResponse,
   SalesOrderDetailResponse,
   SalesOrderFilterParams,
   SalesOrderSummaryResponse,
+  SendElectronicInvoiceEmailRequest,
   UpdateOrderFulfillmentRequest,
   UpdateSalesInvoiceRequest,
 } from '../types/salesOrder.types'
@@ -223,7 +234,51 @@ export const salesOrderApi = baseApi.injectEndpoints({
       ],
     }),
 
-    // ========== QUẢN LÝ HÓA ĐƠN BÁN HÀNG (DRAFT -> ISSUED) ==========
+    // ========== QUẢN LÝ HÓA ĐƠN BÁN HÀNG (DRAFT -> ISSUED & HĐ ĐIỆN TỬ) ==========
+    getSalesInvoices: builder.query<PageResponse<SalesInvoiceListItemResponse>, SalesInvoiceSearchParams | void>({
+      query: (params) => {
+        const search = new URLSearchParams()
+        if (params?.keyword?.trim()) search.set('keyword', params.keyword.trim())
+        if (params?.status && params.status !== 'ALL') search.set('status', params.status)
+        if (params?.eInvoiceStatus && params.eInvoiceStatus !== 'ALL') {
+          search.set('eInvoiceStatus', params.eInvoiceStatus)
+        }
+        if (params?.invoiceType && params.invoiceType !== 'ALL') search.set('invoiceType', params.invoiceType)
+        search.set('page', String(params?.page ?? 0))
+        search.set('size', String(params?.size ?? 15))
+        if (params?.sortBy) search.set('sortBy', params.sortBy)
+        if (params?.direction) search.set('direction', params.direction)
+        return `/sales/invoices?${search.toString()}`
+      },
+      transformResponse: (res: any) => res?.data ?? res,
+      providesTags: [{ type: 'SalesInvoice', id: 'LIST' }],
+    }),
+
+    getSalesInvoiceStats: builder.query<SalesInvoiceStatsResponse, void>({
+      query: () => '/sales/invoices/stats',
+      transformResponse: (res: any) => res?.data ?? res,
+      providesTags: [{ type: 'SalesInvoice', id: 'LIST' }],
+    }),
+
+    linkElectronicInvoice: builder.mutation<
+      SalesInvoiceResponse,
+      { invoiceId: string; orderId?: string; body: LinkElectronicInvoiceRequest }
+    >({
+      query: ({ invoiceId, body }) => ({
+        url: `/sales/invoices/${invoiceId}/electronic-integration`,
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (res: any) => res?.data ?? res,
+      invalidatesTags: (_res, _err, { orderId }) => [
+        ...(orderId ? [{ type: 'SalesInvoice' as const, id: `ORDER-${orderId}` }] : []),
+        { type: 'SalesInvoice', id: 'LIST' },
+        ...(orderId ? [{ type: 'SalesOrder' as const, id: orderId }] : []),
+        { type: 'PaymentAllocation', id: 'QUEUE' },
+        'CustomerDebt',
+      ],
+    }),
+
     getOrderInvoices: builder.query<SalesInvoiceResponse[], string>({
       query: (orderId) => `/sales/orders/${orderId}/invoices`,
       transformResponse: (res: any) => res?.data ?? res,
@@ -305,6 +360,86 @@ export const salesOrderApi = baseApi.injectEndpoints({
         { type: 'OrderPayment', id: orderId },
       ],
     }),
+
+    // ========== UC-28: HÓA ĐƠN ĐIỆN TỬ (ADAPTER, EMAIL, 04/SS-HĐĐT, ĐIỀU CHỈNH / THAY THẾ) ==========
+    issueElectronicInvoice: builder.mutation<
+      SalesInvoiceResponse,
+      { invoiceId: string; orderId?: string; body?: IssueElectronicInvoiceRequest }
+    >({
+      query: ({ invoiceId, body }) => ({
+        url: `/sales/invoices/${invoiceId}/einvoice/issue`,
+        method: 'POST',
+        body: body ?? {},
+      }),
+      transformResponse: (res: any) => res?.data ?? res,
+      invalidatesTags: (_res, _err, { invoiceId, orderId }) => [
+        { type: 'SalesInvoice', id: 'LIST' },
+        ...(orderId ? [{ type: 'SalesInvoice' as const, id: `ORDER-${orderId}` }] : []),
+        ...(orderId ? [{ type: 'SalesOrder' as const, id: orderId }] : []),
+        { type: 'EInvoiceCompliance', id: invoiceId },
+        { type: 'PaymentAllocation', id: 'QUEUE' },
+        'CustomerDebt',
+      ],
+    }),
+
+    sendElectronicInvoiceEmail: builder.mutation<
+      EInvoiceIntegrationLogResponse,
+      { invoiceId: string; body?: SendElectronicInvoiceEmailRequest }
+    >({
+      query: ({ invoiceId, body }) => ({
+        url: `/sales/invoices/${invoiceId}/einvoice/send-email`,
+        method: 'POST',
+        body: body ?? {},
+      }),
+      transformResponse: (res: any) => res?.data ?? res,
+      invalidatesTags: (_res, _err, { invoiceId }) => [
+        { type: 'SalesInvoice', id: 'LIST' },
+        { type: 'EInvoiceCompliance', id: invoiceId },
+      ],
+    }),
+
+    submitNotice04Ss: builder.mutation<
+      EInvoiceErrorNoticeResponse,
+      { invoiceId: string; orderId?: string; body: CreateNotice04SsRequest }
+    >({
+      query: ({ invoiceId, body }) => ({
+        url: `/sales/invoices/${invoiceId}/einvoice/notice-04ss`,
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (res: any) => res?.data ?? res,
+      invalidatesTags: (_res, _err, { invoiceId, orderId }) => [
+        { type: 'SalesInvoice', id: 'LIST' },
+        ...(orderId ? [{ type: 'SalesInvoice' as const, id: `ORDER-${orderId}` }] : []),
+        { type: 'EInvoiceCompliance', id: invoiceId },
+      ],
+    }),
+
+    adjustOrReplaceElectronicInvoice: builder.mutation<
+      EInvoiceErrorNoticeResponse,
+      { invoiceId: string; orderId?: string; body: AdjustOrReplaceEInvoiceRequest }
+    >({
+      query: ({ invoiceId, body }) => ({
+        url: `/sales/invoices/${invoiceId}/einvoice/adjust-or-replace`,
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (res: any) => res?.data ?? res,
+      invalidatesTags: (_res, _err, { invoiceId, orderId }) => [
+        { type: 'SalesInvoice', id: 'LIST' },
+        ...(orderId ? [{ type: 'SalesInvoice' as const, id: `ORDER-${orderId}` }] : []),
+        ...(orderId ? [{ type: 'SalesOrder' as const, id: orderId }] : []),
+        { type: 'EInvoiceCompliance', id: invoiceId },
+        { type: 'PaymentAllocation', id: 'QUEUE' },
+        'CustomerDebt',
+      ],
+    }),
+
+    getElectronicInvoiceHistory: builder.query<EInvoiceComplianceHistoryResponse, string>({
+      query: (invoiceId) => `/sales/invoices/${invoiceId}/einvoice/history`,
+      transformResponse: (res: any) => res?.data ?? res,
+      providesTags: (_res, _err, invoiceId) => [{ type: 'EInvoiceCompliance', id: invoiceId }],
+    }),
   }),
 })
 
@@ -321,9 +456,17 @@ export const {
   useConfirmOnlineOrderMutation,
   useRejectOnlineOrderMutation,
   useSyncOnlineOrderPayosPaymentMutation,
+  useGetSalesInvoicesQuery,
+  useGetSalesInvoiceStatsQuery,
+  useLinkElectronicInvoiceMutation,
   useGetOrderInvoicesQuery,
   useCreateDraftInvoiceMutation,
   useUpdateDraftInvoiceMutation,
   useIssueSalesInvoiceMutation,
   useCancelDraftInvoiceMutation,
+  useIssueElectronicInvoiceMutation,
+  useSendElectronicInvoiceEmailMutation,
+  useSubmitNotice04SsMutation,
+  useAdjustOrReplaceElectronicInvoiceMutation,
+  useGetElectronicInvoiceHistoryQuery,
 } = salesOrderApi
