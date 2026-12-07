@@ -1,5 +1,5 @@
-import { baseApi } from '../../../shared/api/baseApi'
-import type { PageResponse } from '../../../shared/api/types'
+import { baseApi } from '../../../shared/api/baseApi.ts'
+import type { PageResponse } from '../../../shared/api/types.ts'
 import type {
   PurchaseOrderResponse,
   PurchaseOrderListItemResponse,
@@ -9,9 +9,10 @@ import type {
   CancelPurchaseOrderRequest,
   ClosePurchaseOrderRequest,
   LowStockSuggestionResponse,
+  PurchaseOrderRestockPrefillResponse,
   SupplierItemOptionResponse,
   SupplierOptionResponse,
-} from '../types/purchaseOrder.types'
+} from '../types/purchaseOrder.types.ts'
 
 export const purchaseOrderApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
@@ -147,12 +148,32 @@ export const purchaseOrderApi = baseApi.injectEndpoints({
       ],
     }),
 
+    getRestockPrefill: builder.query<PurchaseOrderRestockPrefillResponse, string[]>({
+      query: (variantIds) => {
+        const params = new URLSearchParams()
+        for (const id of variantIds) {
+          if (id) params.append('variantIds', id)
+        }
+        return `/purchasing/purchase-orders/restock-prefill?${params.toString()}`
+      },
+      transformResponse: (res: any) => res?.data ?? res,
+      providesTags: [
+        { type: 'Inventory', id: 'LOW_STOCK' },
+        { type: 'Inventory', id: 'LIST' },
+        { type: 'PurchaseOrder', id: 'LIST' },
+      ],
+    }),
+
     getSupplierItems: builder.query<
       SupplierItemOptionResponse[],
-      { supplierId: string; all?: boolean }
+      { supplierId: string; all?: boolean; keyword?: string }
     >({
-      query: ({ supplierId, all }) =>
-        `/purchasing/purchase-orders/supplier-items?supplierId=${encodeURIComponent(supplierId)}${all ? '&all=true' : ''}`,
+      query: ({ supplierId, all, keyword }) => {
+        const params = new URLSearchParams({ supplierId })
+        if (all) params.append('all', 'true')
+        if (keyword?.trim()) params.append('keyword', keyword.trim())
+        return `/purchasing/purchase-orders/supplier-items?${params.toString()}`
+      },
       transformResponse: (res: any) => res?.data ?? res,
     }),
 
@@ -173,6 +194,8 @@ export const {
   useCancelPurchaseOrderMutation,
   useClosePurchaseOrderMutation,
   useLazyGetLowStockSuggestionsQuery,
+  useGetRestockPrefillQuery,
+  useLazyGetRestockPrefillQuery,
   useGetSupplierItemsQuery,
   useGetActiveSuppliersQuery,
 } = purchaseOrderApi
