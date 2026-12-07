@@ -37,6 +37,8 @@ import {
   UserCog,
   Store,
   Search,
+  TrendingUp,
+  Boxes,
 } from 'lucide-react'
 import { useAuth } from '../features/iam/hooks/useAuth'
 import { useProfileSync } from '../features/iam/hooks/useProfileSync'
@@ -117,6 +119,23 @@ const NAV_ITEMS: { group: string; pinned?: boolean; items: NavItem[] }[] = [
         name: 'Bảng điều khiển',
         to: '/app/dashboard',
         icon: LayoutDashboard,
+      },
+    ],
+  },
+  {
+    group: 'Báo cáo & Phân tích',
+    items: [
+      {
+        name: 'Báo cáo doanh thu',
+        to: '/app/reports/revenue',
+        icon: TrendingUp,
+        roles: ['SHOP_OWNER', 'ACCOUNTANT'],
+      },
+      {
+        name: 'Định giá tồn kho',
+        to: '/app/reports/inventory-valuation',
+        icon: Boxes,
+        roles: ['SHOP_OWNER', 'ACCOUNTANT'],
       },
     ],
   },

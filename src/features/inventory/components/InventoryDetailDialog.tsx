@@ -179,6 +179,11 @@ export function InventoryDetailDialog({
     navigate(`/app/purchase-orders/${purchaseOrderId}`)
   }
 
+  const handleCreatePoForSku = () => {
+    onClose()
+    navigate(`/app/purchase-orders/new?variantIds=${encodeURIComponent(item.variantId)}`)
+  }
+
   const handleNavigateOrder = (orderId: string) => {
     onClose()
     navigate(`/app/orders/${orderId}`)
@@ -392,15 +397,22 @@ export function InventoryDetailDialog({
                 Theo dõi tiến độ giao hàng từ Nhà cung cấp và nhập kho từng đợt cho mã{' '}
                 <strong className="text-aqs-ink">{item.sku ?? item.productName}</strong>.
               </p>
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-aqs-ink-muted">
-                <input
-                  type="checkbox"
-                  checked={includeCompletedPo}
-                  onChange={(e) => setIncludeCompletedPo(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-aqs-border-strong accent-aqs-accent"
-                />
-                Hiện cả đơn đã hoàn thành
-              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-aqs-ink-muted">
+                  <input
+                    type="checkbox"
+                    checked={includeCompletedPo}
+                    onChange={(e) => setIncludeCompletedPo(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-aqs-border-strong accent-aqs-accent"
+                  />
+                  Hiện cả đơn đã hoàn thành
+                </label>
+                {purchaseOrders.length > 0 && (
+                  <Button variant="secondary" size="sm" icon={<Plus />} onClick={handleCreatePoForSku}>
+                    Đặt thêm PO
+                  </Button>
+                )}
+              </div>
             </div>
 
             {isPoError ? (
@@ -423,10 +435,7 @@ export function InventoryDetailDialog({
                   variant="primary"
                   size="sm"
                   icon={<Plus />}
-                  onClick={() => {
-                    onClose()
-                    navigate('/app/purchase-orders/new')
-                  }}
+                  onClick={handleCreatePoForSku}
                 >
                   Tạo đơn mua hàng (PO)
                 </Button>

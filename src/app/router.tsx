@@ -9,6 +9,8 @@ import { CartPage } from '../pages/sales/CartPage'
 import { CheckoutPage } from '../pages/sales/CheckoutPage'
 import { CheckoutResultPage } from '../pages/sales/CheckoutResultPage'
 import { DashboardPage } from '../pages/management/DashboardPage'
+import { RevenueReportPage } from '../pages/management/RevenueReportPage'
+import { InventoryValuationPage } from '../pages/management/InventoryValuationPage'
 import { ProductsPage } from '../pages/management/ProductsPage'
 import { ProductVariantsPage } from '../pages/management/ProductVariantsPage'
 import { CategoriesPage } from '../pages/management/CategoriesPage'
@@ -130,6 +132,14 @@ export const routeConfig: RouteObject[] = [
           {
             path: 'dashboard',
             element: <DashboardPage />,
+          },
+          {
+            path: 'reports/revenue',
+            element: <RevenueReportPage />,
+          },
+          {
+            path: 'reports/inventory-valuation',
+            element: <InventoryValuationPage />,
           },
           {
             path: 'products',
