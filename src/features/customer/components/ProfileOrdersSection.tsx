@@ -10,12 +10,17 @@ import {
   QrCode,
   RefreshCw,
   ShoppingBag,
+  Store,
   Truck,
 } from 'lucide-react'
 import { formatDateTime, formatVnd } from '../../../shared/lib/money.ts'
 import { useGetMyOnlineOrdersQuery } from '../../sales/api/onlineCheckoutApi.ts'
 import type { OnlineOrderCheckoutResponse } from '../../sales/types/onlineCheckout.types.ts'
-import type { SalesOrderSummaryResponse } from '../../sales/types/salesOrder.types.ts'
+import {
+  getOrderStatusLabel,
+  isOrderInStorePickup,
+  type SalesOrderSummaryResponse,
+} from '../../sales/types/salesOrder.types.ts'
 import { CustomerEditorialModal } from '../../servicedesk/components/CustomerEditorialModal.tsx'
 import { CustomerOrderModificationRequestDialog } from './CustomerOrderModificationRequestDialog.tsx'
 import {
@@ -277,9 +282,17 @@ export function ProfileOrdersSection({ onTrackDelivery }: ProfileOrdersSectionPr
         <div className="space-y-4">
           {filteredOrders.map((order) => {
             const onlineMeta = onlineMap.get(order.orderId)
-            const orderMeta = ORDER_STATUS_META[order.orderStatus] ?? {
+            const isPickup = isOrderInStorePickup(order)
+            const baseOrderMeta = ORDER_STATUS_META[order.orderStatus] ?? {
               label: order.orderStatus,
               cls: 'bg-[#FAF9F6] text-[#57534E] border-[#E6E2DA]',
+            }
+            const orderMeta = {
+              ...baseOrderMeta,
+              label:
+                order.orderStatus === 'PROCESSING' || order.orderStatus === 'COMPLETED'
+                  ? getOrderStatusLabel(order.orderStatus, isPickup)
+                  : baseOrderMeta.label,
             }
             const payMeta = PAYMENT_STATUS_META[order.paymentStatus] ?? {
               label: order.paymentStatus,
@@ -291,7 +304,8 @@ export function ProfileOrdersSection({ onTrackDelivery }: ProfileOrdersSectionPr
               order.paymentStatus !== 'PAID' &&
               order.orderStatus !== 'CANCELLED'
             const trackableDelivery =
-              order.orderStatus === 'PROCESSING' || order.orderStatus === 'COMPLETED'
+              !isPickup &&
+              (order.orderStatus === 'PROCESSING' || order.orderStatus === 'COMPLETED')
             const activeModificationRequest = activeRequestByOrderId.get(order.orderId)
 
             const showModificationSlot =
@@ -398,11 +412,18 @@ export function ProfileOrdersSection({ onTrackDelivery }: ProfileOrdersSectionPr
                   {/* Khối thông tin giao nhận / thanh toán tách biệt khỏi hàng nút thao tác */}
                   <div className="pt-3 border-t border-[#F0EDE6] flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                     <div className="space-y-1.5 min-w-0 flex-1">
-                      {order.deliveryAddress && (
-                        <div className="flex items-start gap-2 text-xs text-[#57534E]">
-                          <MapPin className="h-3.5 w-3.5 text-[#8C867C] shrink-0 mt-0.5" aria-hidden="true" />
-                          <span className="leading-relaxed break-words">{order.deliveryAddress}</span>
+                      {isPickup ? (
+                        <div className="flex items-center gap-2 text-xs text-[#245C42]">
+                          <Store className="h-3.5 w-3.5 text-[#245C42] shrink-0" aria-hidden="true" />
+                          <span>Nhận trực tiếp tại quầy Showroom</span>
                         </div>
+                      ) : (
+                        order.deliveryAddress && (
+                          <div className="flex items-start gap-2 text-xs text-[#57534E]">
+                            <MapPin className="h-3.5 w-3.5 text-[#8C867C] shrink-0 mt-0.5" aria-hidden="true" />
+                            <span className="leading-relaxed break-words">{order.deliveryAddress}</span>
+                          </div>
+                        )
                       )}
                       {onlineMeta ? (
                         <div className="flex items-center gap-2 text-xs font-medium text-[#171614]">
@@ -591,21 +612,32 @@ export function ProfileOrdersSection({ onTrackDelivery }: ProfileOrdersSectionPr
                     )}
                   </div>
                   <div className="space-y-1">
-                    {orderDetail.deliveryAddress && (
+                    {isOrderInStorePickup(orderDetail) ? (
                       <p>
-                        <span className="text-[#78736A]">Địa chỉ giao:</span>{' '}
-                        <span className="font-medium text-[#171614]">
-                          {orderDetail.deliveryAddress}
+                        <span className="text-[#78736A]">Hình thức nhận:</span>{' '}
+                        <span className="font-medium text-[#245C42]">
+                          Nhận trực tiếp tại quầy Showroom
                         </span>
                       </p>
-                    )}
-                    {orderDetail.deliverySchedule && (
-                      <p>
-                        <span className="text-[#78736A]">Lịch giao:</span>{' '}
-                        <span className="font-medium text-[#171614]">
-                          {orderDetail.deliverySchedule}
-                        </span>
-                      </p>
+                    ) : (
+                      <>
+                        {orderDetail.deliveryAddress && (
+                          <p>
+                            <span className="text-[#78736A]">Địa chỉ giao:</span>{' '}
+                            <span className="font-medium text-[#171614]">
+                              {orderDetail.deliveryAddress}
+                            </span>
+                          </p>
+                        )}
+                        {orderDetail.deliverySchedule && (
+                          <p>
+                            <span className="text-[#78736A]">Lịch giao:</span>{' '}
+                            <span className="font-medium text-[#171614]">
+                              {orderDetail.deliverySchedule}
+                            </span>
+                          </p>
+                        )}
+                      </>
                     )}
                     {orderDetail.dueDate && (
                       <p>

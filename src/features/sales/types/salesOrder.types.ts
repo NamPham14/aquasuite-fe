@@ -161,6 +161,7 @@ export interface SalesOrderDetailResponse {
   salesStaffName?: string | null
   orderType: OrderType
   orderChannel: OrderChannel
+  fulfillmentMethod?: FulfillmentMethod | string | null
   orderStatus: OrderStatus
   paymentStatus: PaymentStatus
   paymentMethod?: BackendPaymentMethod | string | null
@@ -196,6 +197,7 @@ export interface SalesOrderSummaryResponse {
   salesStaffName?: string | null
   orderType: OrderType
   orderChannel: OrderChannel
+  fulfillmentMethod?: FulfillmentMethod | string | null
   orderStatus: OrderStatus
   paymentStatus: PaymentStatus
   orderDate: string
@@ -321,4 +323,39 @@ export interface UpdateSalesInvoiceRequest {
   note?: string
   discountAmount?: number
   items: InvoiceLineInput[]
+}
+
+// =================== ORDER FULFILLMENT & STATUS HELPERS ===================
+
+export function isOrderInStorePickup(order?: {
+  fulfillmentMethod?: string | null
+  orderChannel?: string | null
+  orderType?: string | null
+  deliveryAddress?: string | null
+} | null): boolean {
+  if (!order) return false
+  if (order.fulfillmentMethod) {
+    return order.fulfillmentMethod.toUpperCase() === 'IN_STORE_PICKUP'
+  }
+  const isCounterChannel = order.orderChannel === 'COUNTER' || order.orderChannel === 'POS'
+  const isNotProject = order.orderType !== 'PROJECT'
+  const hasNoDeliveryAddress = !order.deliveryAddress || !order.deliveryAddress.trim()
+  return isCounterChannel && isNotProject && hasNoDeliveryAddress
+}
+
+export function getOrderStatusLabel(status: OrderStatus | string, isPickup = false): string {
+  switch (status) {
+    case 'DRAFT':
+      return 'Chờ duyệt công nợ'
+    case 'PENDING_CONFIRMATION':
+      return 'Chờ xác nhận'
+    case 'PROCESSING':
+      return isPickup ? 'Chờ nhận tại quầy' : 'Chờ giao hàng'
+    case 'COMPLETED':
+      return isPickup ? 'Đã nhận tại quầy' : 'Đã nhận hàng'
+    case 'CANCELLED':
+      return 'Đã hủy'
+    default:
+      return status
+  }
 }

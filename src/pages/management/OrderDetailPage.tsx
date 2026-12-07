@@ -19,6 +19,7 @@ import {
   XCircle,
   ShieldCheck,
   QrCode,
+  Store,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -28,6 +29,7 @@ import {
   useConfirmOnlineOrderMutation,
   useRejectOnlineOrderMutation,
 } from '../../features/sales/api/salesOrderApi'
+import { isOrderInStorePickup } from '../../features/sales/types/salesOrder.types'
 import { OrderStatusBadge } from '../../features/sales/components/OrderStatusBadge'
 import { PaymentStatusBadge } from '../../features/sales/components/PaymentStatusBadge'
 import { EditOrderFulfillmentModal } from '../../features/sales/components/EditOrderFulfillmentModal'
@@ -93,8 +95,15 @@ export function OrderDetailPage() {
 
   const handleCompleteOrder = () => {
     if (!order) return
-    if (order.paymentStatus !== 'PAID') {
-      toast.error('Đơn hàng chưa thanh toán đủ 100%. Không thể xác nhận đã nhận hàng!')
+    const paidOrCredit = order.paymentStatus === 'PAID' || order.paymentMethod === 'CREDIT'
+    const invoicesIssued =
+      (order.issuedInvoiceCount ?? 0) > 0 && (order.draftInvoiceCount ?? 0) === 0
+    if (!paidOrCredit) {
+      toast.error('Đơn hàng chưa thanh toán đủ 100%. Vui lòng ghi nhận thanh toán trước khi bàn giao tại quầy!')
+      return
+    }
+    if (!invoicesIssued) {
+      toast.error('Vui lòng bấm "Xuất hóa đơn" để chốt chứng từ trước khi xác nhận bàn giao tại quầy!')
       return
     }
     setIsCompleteModalOpen(true)
@@ -104,10 +113,12 @@ export function OrderDetailPage() {
     if (!order) return
     try {
       await completeOrder(order.orderId).unwrap()
-      toast.success(`Đơn hàng ${order.orderCode} đã chuyển sang trạng thái Đã nhận hàng!`)
+      toast.success(
+        `Đã xác nhận bàn giao tại quầy đơn ${order.orderCode}! Đã trừ tồn kho thực tế và chuyển sang Đã nhận tại quầy.`,
+      )
       setIsCompleteModalOpen(false)
     } catch (err: any) {
-      const msg = err?.data?.message || err?.message || 'Có lỗi xảy ra khi cập nhật trạng thái đơn hàng'
+      const msg = err?.data?.message || err?.message || 'Có lỗi xảy ra khi xác nhận bàn giao đơn hàng'
       toast.error(msg)
     }
   }
@@ -204,12 +215,20 @@ export function OrderDetailPage() {
 
   const isProject = order.orderType === 'PROJECT'
   const isOnline = order.orderChannel === 'ONLINE'
+  const isInStorePickup = isOrderInStorePickup(order)
   const isPendingConfirmation = order.orderStatus === 'PENDING_CONFIRMATION'
   const isProcessing = order.orderStatus === 'PROCESSING'
   const hasEditableDraft = (order.draftInvoiceCount ?? 0) > 0
+  const allInvoicesIssued =
+    (order.issuedInvoiceCount ?? 0) > 0 && (order.draftInvoiceCount ?? 0) === 0
   const canEditOrderItems = canRecordPayment && isProcessing && (isProject || hasEditableDraft)
   const canIssueInvoiceAction = canRecordPayment && isProcessing && hasEditableDraft
   const isPaid = order.paymentStatus === 'PAID'
+  const isCreditMethod = order.paymentMethod === 'CREDIT'
+  const paymentSatisfiedForHandover = isPaid || isCreditMethod
+  const canHandoverPickup =
+    canRecordPayment && isInStorePickup && isProcessing && paymentSatisfiedForHandover && allInvoicesIssued
+  const effectiveTab: 'order' | 'delivery' = isInStorePickup ? 'order' : tab
   const isPayosMethod =
     order.paymentMethod === 'BANK_TRANSFER' && (isOnline || Boolean(order.payosPayment))
   const formatPaymentMethodLabel = () => {
@@ -268,7 +287,7 @@ export function OrderDetailPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <OrderStatusBadge status={order.orderStatus} />
+          <OrderStatusBadge status={order.orderStatus} isInStorePickup={isInStorePickup} />
           <PaymentStatusBadge status={order.paymentStatus} />
 
           {/* UC-22: Thao tác nhanh trên Header khi đơn đang Chờ xác nhận */}
@@ -347,34 +366,42 @@ export function OrderDetailPage() {
             </button>
           )}
 
-          {/* Action: Sửa thông tin điều phối giao nhận (UC-21.2) */}
+          {/* Action: Sửa thông tin điều phối giao nhận hoặc ghi chú đơn nhận tại quầy (UC-21.2) */}
           {isProcessing && (
             <button
               type="button"
               onClick={() => setIsEditModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100 font-semibold transition"
-              title="Chỉnh sửa địa chỉ giao hàng, tiến độ & ghi chú điều phối"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100 font-semibold transition cursor-pointer"
+              title={
+                isInStorePickup
+                  ? 'Cập nhật ghi chú nội bộ cho đơn nhận tại quầy'
+                  : 'Chỉnh sửa địa chỉ giao hàng, tiến độ & ghi chú điều phối'
+              }
             >
               <Edit3 className="w-3.5 h-3.5" />
-              <span>Sửa giao nhận & ghi chú</span>
+              <span>{isInStorePickup ? 'Sửa ghi chú' : 'Sửa giao nhận & ghi chú'}</span>
             </button>
           )}
 
-          {/* Action: Xác nhận đã nhận hàng (UC-21.2) */}
-          {isProcessing && (
+          {/* Action: Xác nhận bàn giao tại quầy (Chỉ dành riêng cho đơn IN_STORE_PICKUP) */}
+          {isInStorePickup && isProcessing && canRecordPayment && (
             <button
               type="button"
               onClick={handleCompleteOrder}
-              disabled={isCompleting || !isPaid}
-              className={`hidden items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold transition shadow-2xs ${
-                isPaid
-                  ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+              disabled={isCompleting || !canHandoverPickup}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold transition shadow-2xs ${
+                canHandoverPickup
+                  ? 'bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer'
                   : 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed'
               }`}
               title={
-                isPaid
-                  ? 'Đánh dấu khách hàng đã nhận hàng'
-                  : 'Đơn hàng cần thanh toán đủ 100% (Đã thanh toán) trước khi xác nhận đã nhận hàng'
+                !paymentSatisfiedForHandover && !allInvoicesIssued
+                  ? 'Cần ghi nhận thanh toán đủ 100% và xuất hóa đơn trước khi xác nhận bàn giao tại quầy'
+                  : !paymentSatisfiedForHandover
+                    ? 'Đơn hàng cần thanh toán đủ 100% trước khi xác nhận bàn giao tại quầy'
+                    : !allInvoicesIssued
+                      ? 'Vui lòng bấm "Xuất hóa đơn" để chốt chứng từ trước khi xác nhận bàn giao tại quầy'
+                      : 'Xác nhận bàn giao hàng cho khách tại quầy, trừ tồn kho thực tế và kích hoạt bảo hành'
               }
             >
               {isCompleting ? (
@@ -382,7 +409,7 @@ export function OrderDetailPage() {
               ) : (
                 <CheckCircle2 className="w-3.5 h-3.5" />
               )}
-              <span>Xác nhận đã nhận hàng</span>
+              <span>Xác nhận bàn giao tại quầy</span>
             </button>
           )}
         </div>
@@ -439,32 +466,56 @@ export function OrderDetailPage() {
         </div>
       )}
 
-      {/* Cảnh báo hoàn tất nếu đơn chưa thanh toán đủ */}
-      {isProcessing && !isPaid && (
+      {/* Banner hướng dẫn ngữ cảnh theo phương thức nhận hàng */}
+      {isInStorePickup && isProcessing && (
+        canHandoverPickup ? (
+          <div className="flex items-center gap-2 p-2.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px]">
+            <Store className="w-4 h-4 shrink-0 text-emerald-600" />
+            <span>
+              Đơn nhận tại quầy đã đủ điều kiện chứng từ & thanh toán. Khi trao sản phẩm cho khách, nhân viên bấm{' '}
+              <strong>Xác nhận bàn giao tại quầy</strong> để trừ tồn kho thực tế và kích hoạt bảo hành điện tử.
+            </span>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 p-2.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
+            <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+            <span>
+              Đơn hàng đang ở trạng thái <strong>Chờ nhận tại quầy</strong>.{' '}
+              {!paymentSatisfiedForHandover && !allInvoicesIssued
+                ? 'Vui lòng Ghi nhận thanh toán đủ 100% và bấm Xuất hóa đơn trước khi Xác nhận bàn giao tại quầy.'
+                : !paymentSatisfiedForHandover
+                  ? 'Hóa đơn đã phát hành. Vui lòng Ghi nhận thanh toán đủ 100% trước khi Xác nhận bàn giao tại quầy.'
+                  : 'Đơn đã đủ điều kiện thanh toán. Vui lòng bấm Xuất hóa đơn để chốt chứng từ trước khi Xác nhận bàn giao tại quầy.'}
+            </span>
+          </div>
+        )
+      )}
+
+      {!isInStorePickup && isProcessing && !isPaid && (
         <div className="flex items-center gap-2 p-2.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
           <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
           <span>
-            Đơn hàng đang ở trạng thái <strong>Chờ giao hàng</strong>. Để <strong>Xác nhận đã nhận hàng</strong>, khách hàng cần hoàn tất thanh toán đủ 100% (Trạng thái thanh toán: Đã thanh toán).
+            Đơn hàng đang ở trạng thái <strong>Chờ giao hàng</strong>. Đơn sẽ tự động hoàn tất sau khi giao hàng thành công và xác minh thanh toán đủ 100%.
           </span>
         </div>
       )}
 
-      {user?.roles.some((role) => role === 'ACCOUNTANT' || role === 'SHOP_OWNER') && <div className="flex gap-4 border-b border-slate-200" role="tablist" aria-label="Thông tin đơn hàng" onKeyDown={(event) => {
+      {!isInStorePickup && user?.roles.some((role) => role === 'ACCOUNTANT' || role === 'SHOP_OWNER') && <div className="flex gap-4 border-b border-slate-200" role="tablist" aria-label="Thông tin đơn hàng" onKeyDown={(event) => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
         event.preventDefault()
         const next = event.key === 'Home' ? 'order' : event.key === 'End' ? 'delivery' : tab === 'order' ? 'delivery' : 'order'
         setTab(next)
         document.getElementById(`${next}-tab`)?.focus()
       }}><button id="order-tab" role="tab" tabIndex={tab === 'order' ? 0 : -1} aria-selected={tab === 'order'} aria-controls="order-panel" className={`px-3 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-sky-600 ${tab === 'order' ? 'border-b-2 border-sky-600 text-sky-700' : 'text-slate-600'}`} onClick={() => setTab('order')}>Thông tin đơn</button><button id="delivery-tab" role="tab" tabIndex={tab === 'delivery' ? 0 : -1} aria-selected={tab === 'delivery'} aria-controls="delivery-panel" className={`px-3 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-sky-600 ${tab === 'delivery' ? 'border-b-2 border-sky-600 text-sky-700' : 'text-slate-600'}`} onClick={() => setTab('delivery')}>Giao hàng</button></div>}
-      {tab === 'delivery' && id && <div id="delivery-panel" role="tabpanel" aria-labelledby="delivery-tab"><DeliveryList orderId={id} /></div>}
-      <div id="order-panel" hidden={tab !== 'order'} className="space-y-4">
+      {!isInStorePickup && effectiveTab === 'delivery' && id && <div id="delivery-panel" role="tabpanel" aria-labelledby="delivery-tab"><DeliveryList orderId={id} /></div>}
+      <div id="order-panel" hidden={effectiveTab !== 'order'} className="space-y-4">
       {/* Grid thông tin chung */}
       <div className={`grid grid-cols-1 ${isProject ? 'md:grid-cols-4' : 'md:grid-cols-3'} gap-4`}>
         {/* Khối 1: Khách hàng */}
         <div className="bg-white border border-slate-200 rounded-lg p-3.5 shadow-2xs space-y-1.5">
           <h4 className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
             <User className="w-3.5 h-3.5 text-sky-600" />
-            <span>Khách hàng & Giao nhận</span>
+            <span>{isInStorePickup ? 'Khách hàng & Nhận tại quầy' : 'Khách hàng & Giao nhận'}</span>
           </h4>
           <div className="font-semibold text-slate-900 text-sm">
             {order.customerName && order.customerName !== 'Walk-in Retail Customer'
@@ -474,13 +525,18 @@ export function OrderDetailPage() {
           {order.customerPhone && order.customerPhone !== '0000000000' && (
             <div className="text-slate-600">SĐT: {order.customerPhone}</div>
           )}
-          {order.deliveryAddress ? (
+          {isInStorePickup ? (
+            <div className="text-emerald-700 font-medium flex items-center gap-1.5 pt-1">
+              <Store className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>Nhận trực tiếp tại quầy Showroom</span>
+            </div>
+          ) : order.deliveryAddress ? (
             <div className="text-slate-600 flex items-start gap-1 pt-1">
               <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
               <span>{order.deliveryAddress}</span>
             </div>
           ) : (
-            <div className="text-slate-400 italic pt-0.5">Nhận tại quầy Showroom</div>
+            <div className="text-slate-400 italic pt-0.5">Chưa cập nhật địa chỉ giao hàng</div>
           )}
           {order.deliverySchedule && (
             <div className="text-slate-600 flex items-start gap-1 pt-1 border-t border-slate-100">
@@ -722,10 +778,10 @@ export function OrderDetailPage() {
         </div>
       </div>
 
-      {/* UC-23: Ghi nhận & theo dõi thanh toán theo tiến độ các mốc của đơn */}
+      {/* UC-23: Ghi nhận & theo dõi thanh toán theo tiến độ các mốc của đơn (Ẩn Đối soát COD nếu đơn nhận tại quầy) */}
       {id && (
         <>
-          <OrderCodPanel orderId={id} />
+          {!isInStorePickup && <OrderCodPanel orderId={id} />}
           <OrderPaymentPanel
             orderId={id}
             canRecord={canRecordPayment}
@@ -735,9 +791,9 @@ export function OrderDetailPage() {
       )}
 
       {/* Ghi chú & Lịch giao hàng */}
-      {(order.note || order.deliverySchedule) && (
+      {(order.note || (!isInStorePickup && order.deliverySchedule)) && (
         <div className="bg-white border border-slate-200 rounded-lg p-3.5 shadow-2xs space-y-2">
-          {order.deliverySchedule && (
+          {!isInStorePickup && order.deliverySchedule && (
             <div>
               <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-0.5 flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-sky-600" />
@@ -747,10 +803,10 @@ export function OrderDetailPage() {
             </div>
           )}
           {order.note && (
-            <div className={order.deliverySchedule ? 'pt-2 border-t border-slate-100' : ''}>
+            <div className={!isInStorePickup && order.deliverySchedule ? 'pt-2 border-t border-slate-100' : ''}>
               <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-0.5 flex items-center gap-1.5">
                 <FileText className="w-3.5 h-3.5 text-sky-600" />
-                <span>Ghi chú điều phối nội bộ:</span>
+                <span>{isInStorePickup ? 'Ghi chú đơn hàng tại quầy:' : 'Ghi chú điều phối nội bộ:'}</span>
               </div>
               <div className="text-slate-700 pl-5">{order.note}</div>
             </div>
@@ -769,6 +825,7 @@ export function OrderDetailPage() {
         initialSchedule={order.deliverySchedule}
         initialNote={order.note}
         isProject={isProject}
+        isInStorePickup={isInStorePickup}
       />
 
       {/* Modal tách riêng 2 chế độ: Chỉnh sửa sản phẩm ('edit') và Xuất / Xem hóa đơn ('issue') */}
@@ -927,13 +984,20 @@ export function OrderDetailPage() {
 
       {isCompleteModalOpen && (
         <ManagementDialog
-          title={`Xác nhận đã nhận hàng (${order.orderCode})`}
+          title={`Xác nhận bàn giao tại quầy (${order.orderCode})`}
           onClose={() => setIsCompleteModalOpen(false)}
           closeDisabled={isCompleting}
         >
           <div className="space-y-4 p-5 text-xs">
-            <div className="rounded-control border border-aqs-positive-border bg-aqs-positive-soft p-3 text-aqs-positive-ink">
-              Đơn hàng <strong>{order.orderCode}</strong> đã thanh toán đủ (<strong>{formatMoney(order.totalAmount)}</strong>). Sau khi xác nhận khách đã nhận hàng, đơn hàng sẽ đóng và khóa chỉnh sửa điều phối giao nhận.
+            <div className="space-y-1.5 rounded-control border border-aqs-positive-border bg-aqs-positive-soft p-3 text-aqs-positive-ink">
+              <p>
+                Xác nhận đã bàn giao trực tiếp {order.items.length} dòng sản phẩm thuộc đơn{' '}
+                <strong>{order.orderCode}</strong> (tổng giá trị <strong>{formatMoney(order.totalAmount)}</strong>) cho khách tại quầy Showroom.
+              </p>
+              <p>
+                Hệ thống sẽ tự động <strong>xuất trừ tồn kho thực tế</strong>, giải phóng lượng hàng giữ chỗ, chuyển trạng thái sang{' '}
+                <strong>Đã nhận tại quầy</strong> và kích hoạt bảo hành điện tử cho sản phẩm đủ điều kiện.
+              </p>
             </div>
             <div className="flex items-center justify-end gap-2 border-t border-aqs-divider pt-3">
               <Button variant="secondary" size="sm" onClick={() => setIsCompleteModalOpen(false)} disabled={isCompleting}>
@@ -941,7 +1005,7 @@ export function OrderDetailPage() {
               </Button>
               <Button type="button" variant="primary" size="sm" loading={isCompleting} onClick={() => void handleConfirmCompleteOrder()}>
                 {!isCompleting && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
-                Xác nhận đã nhận hàng
+                Xác nhận bàn giao tại quầy
               </Button>
             </div>
           </div>

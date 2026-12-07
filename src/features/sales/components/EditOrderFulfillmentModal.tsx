@@ -12,6 +12,7 @@ interface EditOrderFulfillmentModalProps {
   initialSchedule?: string | null
   initialNote?: string | null
   isProject?: boolean
+  isInStorePickup?: boolean
 }
 
 export function EditOrderFulfillmentModal({
@@ -23,6 +24,7 @@ export function EditOrderFulfillmentModal({
   initialSchedule,
   initialNote,
   isProject = false,
+  isInStorePickup = false,
 }: EditOrderFulfillmentModalProps) {
   const [deliveryAddress, setDeliveryAddress] = useState(initialAddress || '')
   const [deliverySchedule, setDeliverySchedule] = useState(initialSchedule || '')
@@ -45,14 +47,20 @@ export function EditOrderFulfillmentModal({
     try {
       await updateFulfillment({
         orderId,
-        body: {
-          deliveryAddress: deliveryAddress.trim() || undefined,
-          deliverySchedule: deliverySchedule.trim() || undefined,
-          note: note.trim() || undefined,
-        },
+        body: isInStorePickup
+          ? { note: note.trim() }
+          : {
+              deliveryAddress: deliveryAddress.trim() || undefined,
+              deliverySchedule: deliverySchedule.trim() || undefined,
+              note: note.trim() || undefined,
+            },
       }).unwrap()
 
-      toast.success('Cập nhật thông tin giao nhận thành công!')
+      toast.success(
+        isInStorePickup
+          ? 'Cập nhật ghi chú đơn hàng thành công!'
+          : 'Cập nhật thông tin giao nhận thành công!',
+      )
       onClose()
     } catch (err: any) {
       const msg = err?.data?.message || err?.message || 'Có lỗi xảy ra khi cập nhật'
@@ -67,8 +75,17 @@ export function EditOrderFulfillmentModal({
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
           <div>
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-sky-600" />
-              <span>Cập nhật Giao nhận & Điều phối</span>
+              {isInStorePickup ? (
+                <>
+                  <FileText className="w-4 h-4 text-sky-600" />
+                  <span>Cập nhật ghi chú đơn hàng</span>
+                </>
+              ) : (
+                <>
+                  <MapPin className="w-4 h-4 text-sky-600" />
+                  <span>Cập nhật Giao nhận & Điều phối</span>
+                </>
+              )}
             </h3>
             <p className="text-[11px] text-slate-500 mt-0.5">
               Đơn hàng: <span className="font-mono font-semibold text-slate-700">{orderCode}</span>
@@ -85,58 +102,63 @@ export function EditOrderFulfillmentModal({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto text-xs">
-          {/* Địa chỉ nhận hàng */}
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-slate-400" />
-              <span>Địa chỉ nhận hàng:</span>
-            </label>
-            <textarea
-              rows={2}
-              value={deliveryAddress}
-              onChange={(e) => setDeliveryAddress(e.target.value)}
-              placeholder="Nhập địa chỉ giao hàng tận nơi..."
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md focus:outline-hidden focus:ring-1 focus:ring-sky-500 focus:border-sky-500"
-            />
-            <p className="text-[10px] text-slate-400 mt-0.5">
-              Để trống nếu khách chọn nhận hàng trực tiếp tại quầy Showroom.
-            </p>
-          </div>
+          {!isInStorePickup && (
+            <>
+              {/* Địa chỉ nhận hàng */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Địa chỉ nhận hàng:</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={deliveryAddress}
+                  onChange={(e) => setDeliveryAddress(e.target.value)}
+                  placeholder="Nhập địa chỉ giao hàng tận nơi..."
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md focus:outline-hidden focus:ring-1 focus:ring-sky-500 focus:border-sky-500"
+                />
+              </div>
 
-          {/* Lịch hẹn / Tiến độ giao hàng */}
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
-              <span>
-                {isProject
-                  ? 'Tiến độ giao hàng công trình:'
-                  : 'Lịch hẹn giao hàng (Khách hẹn):'}
-              </span>
-            </label>
-            <input
-              type="text"
-              value={deliverySchedule}
-              onChange={(e) => setDeliverySchedule(e.target.value)}
-              placeholder={
-                isProject
-                  ? 'VD: Đợt 1 giao thiết bị thô 20/11, đợt 2 hoàn thiện 05/12'
-                  : 'VD: Hẹn giao sáng Chủ Nhật trước 10h'
-              }
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md focus:outline-hidden focus:ring-1 focus:ring-sky-500 focus:border-sky-500"
-            />
-          </div>
+              {/* Lịch hẹn / Tiến độ giao hàng */}
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                  <span>
+                    {isProject
+                      ? 'Tiến độ giao hàng công trình:'
+                      : 'Lịch hẹn giao hàng (Khách hẹn):'}
+                  </span>
+                </label>
+                <input
+                  type="text"
+                  value={deliverySchedule}
+                  onChange={(e) => setDeliverySchedule(e.target.value)}
+                  placeholder={
+                    isProject
+                      ? 'VD: Đợt 1 giao thiết bị thô 20/11, đợt 2 hoàn thiện 05/12'
+                      : 'VD: Hẹn giao sáng Chủ Nhật trước 10h'
+                  }
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md focus:outline-hidden focus:ring-1 focus:ring-sky-500 focus:border-sky-500"
+                />
+              </div>
+            </>
+          )}
 
           {/* Ghi chú đơn hàng */}
           <div>
             <label className="block font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5 text-slate-400" />
-              <span>Ghi chú điều phối nội bộ:</span>
+              <span>{isInStorePickup ? 'Ghi chú đơn hàng tại quầy:' : 'Ghi chú điều phối nội bộ:'}</span>
             </label>
             <textarea
               rows={3}
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Dặn dò cho kho hoặc nhân viên giao hàng (người nhận hộ, kiểm tra vòi sen...)..."
+              placeholder={
+                isInStorePickup
+                  ? 'Ghi chú bàn giao tại quầy, phụ kiện đi kèm, yêu cầu xuất hóa đơn...'
+                  : 'Dặn dò cho kho hoặc nhân viên giao hàng (người nhận hộ, kiểm tra vòi sen...)...'
+              }
               className="w-full px-3 py-2 text-xs border border-slate-300 rounded-md focus:outline-hidden focus:ring-1 focus:ring-sky-500 focus:border-sky-500"
             />
           </div>

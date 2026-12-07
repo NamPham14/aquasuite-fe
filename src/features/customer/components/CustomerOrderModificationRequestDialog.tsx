@@ -10,7 +10,11 @@ import type {
   CreateOrderModificationItemPayload,
   OrderModificationRequestType,
 } from '../../sales/types/orderModificationRequest.types.ts'
-import type { SalesOrderDetailResponse, SalesOrderItemResponse } from '../../sales/types/salesOrder.types.ts'
+import {
+  isOrderInStorePickup,
+  type SalesOrderDetailResponse,
+  type SalesOrderItemResponse,
+} from '../../sales/types/salesOrder.types.ts'
 import { CustomerEditorialModal, editorialFieldClass } from '../../servicedesk/components/CustomerEditorialModal.tsx'
 
 const REQUEST_TYPE_LABEL: Record<OrderModificationRequestType, string> = {
@@ -39,13 +43,16 @@ export function CustomerOrderModificationRequestDialog({
   onClose,
 }: CustomerOrderModificationRequestDialogProps) {
   const [requestType, setRequestType] = useState<OrderModificationRequestType>('ADDRESS_CHANGE')
+  const isPickup = isOrderInStorePickup(order)
+  const effectiveRequestType: OrderModificationRequestType =
+    isPickup && requestType === 'ADDRESS_CHANGE' ? 'ITEM_CHANGE' : requestType
   const [customerReason, setCustomerReason] = useState('')
   const [requestedDeliveryAddress, setRequestedDeliveryAddress] = useState<string | null>(null)
   const [items, setItems] = useState<RequestItemForm[]>([])
   const [validationMessage, setValidationMessage] = useState('')
   const [createRequest, createState] = useCreateMyOrderModificationRequestMutation()
   const catalogQuery = useGetSalesCatalogItemsQuery(undefined, {
-    skip: requestType !== 'ITEM_CHANGE',
+    skip: effectiveRequestType !== 'ITEM_CHANGE',
   })
 
   const catalogOptions = (catalogQuery.data ?? []).filter((item) => !item.isCombo)
@@ -73,7 +80,7 @@ export function CustomerOrderModificationRequestDialog({
       setValidationMessage('Chỉ gửi yêu cầu với đơn hàng đang chờ xác nhận hoặc đang xử lý.')
       return
     }
-    if (requestType === 'ITEM_CHANGE' && order.orderStatus === 'PENDING_CONFIRMATION'
+    if (effectiveRequestType === 'ITEM_CHANGE' && order.orderStatus === 'PENDING_CONFIRMATION'
       && (order.paymentMethod !== 'CASH' || order.paymentStatus !== 'UNPAID')) {
       setValidationMessage('Chỉ có thể yêu cầu đổi sản phẩm trước khi xác nhận với đơn COD chưa thanh toán.')
       return
@@ -85,7 +92,7 @@ export function CustomerOrderModificationRequestDialog({
       return
     }
 
-    if (requestType === 'ADDRESS_CHANGE') {
+    if (effectiveRequestType === 'ADDRESS_CHANGE') {
       const address = (requestedDeliveryAddress ?? order.deliveryAddress ?? '').trim()
       if (!address || address.length > 500) {
         setValidationMessage('Vui lòng nhập địa chỉ mới, tối đa 500 ký tự.')
@@ -94,7 +101,7 @@ export function CustomerOrderModificationRequestDialog({
     }
 
     let requestItems: CreateOrderModificationItemPayload[] | undefined
-    if (requestType === 'ITEM_CHANGE') {
+    if (effectiveRequestType === 'ITEM_CHANGE') {
       if (items.length === 0 || items.some((item) => !item.orderItemId)) {
         setValidationMessage('Thêm ít nhất một mặt hàng và chọn mặt hàng cần thay đổi.')
         return
@@ -134,12 +141,12 @@ export function CustomerOrderModificationRequestDialog({
     }
 
     const body: CreateMyOrderModificationRequestPayload = {
-      requestType,
+      requestType: effectiveRequestType,
       customerReason: reason,
-      ...(requestType === 'ADDRESS_CHANGE'
+      ...(effectiveRequestType === 'ADDRESS_CHANGE'
         ? { requestedDeliveryAddress: (requestedDeliveryAddress ?? order.deliveryAddress ?? '').trim() }
         : {}),
-      ...(requestType === 'ITEM_CHANGE' ? { items: requestItems } : {}),
+      ...(effectiveRequestType === 'ITEM_CHANGE' ? { items: requestItems } : {}),
     }
 
     void createRequest({ orderId: order.orderId, body })
@@ -183,7 +190,11 @@ export function CustomerOrderModificationRequestDialog({
             <div className="border border-[#E6E2DA] bg-[#FAF9F6] p-3">
               <p className="text-[10px] uppercase tracking-[0.12em] text-[#78736A]">Trạng thái</p>
               <p className="mt-1 text-xs font-semibold text-[#171614]">
-                {order.orderStatus === 'PENDING_CONFIRMATION' ? 'Chờ xác nhận' : 'Đang xử lý'}
+                {order.orderStatus === 'PENDING_CONFIRMATION'
+                  ? 'Chờ xác nhận'
+                  : isPickup
+                    ? 'Chờ nhận tại quầy'
+                    : 'Đang xử lý'}
               </p>
             </div>
             {order.orderStatus === 'PENDING_CONFIRMATION'
@@ -202,7 +213,7 @@ export function CustomerOrderModificationRequestDialog({
           <label className="block text-xs font-semibold text-[#171614]">
             Loại yêu cầu
             <select
-              value={requestType}
+              value={effectiveRequestType}
               onChange={(event) => {
                 setRequestType(event.target.value as OrderModificationRequestType)
                 setItems([])
@@ -210,7 +221,9 @@ export function CustomerOrderModificationRequestDialog({
               }}
               className={editorialFieldClass}
             >
-              <option value="ADDRESS_CHANGE">{REQUEST_TYPE_LABEL.ADDRESS_CHANGE}</option>
+              {!isPickup && (
+                <option value="ADDRESS_CHANGE">{REQUEST_TYPE_LABEL.ADDRESS_CHANGE}</option>
+              )}
               <option
                 value="ITEM_CHANGE"
                 disabled={order.orderStatus === 'PENDING_CONFIRMATION'
@@ -222,7 +235,7 @@ export function CustomerOrderModificationRequestDialog({
             </select>
           </label>
 
-          {requestType === 'ADDRESS_CHANGE' && (
+          {effectiveRequestType === 'ADDRESS_CHANGE' && (
             <label className="block text-xs font-semibold text-[#171614]">
               <span className="inline-flex items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5 text-[#8C6D46]" aria-hidden="true" />
@@ -240,7 +253,7 @@ export function CustomerOrderModificationRequestDialog({
             </label>
           )}
 
-          {requestType === 'ITEM_CHANGE' && (
+          {effectiveRequestType === 'ITEM_CHANGE' && (
             <section className="space-y-3" aria-labelledby="change-items-heading">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
