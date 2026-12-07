@@ -157,3 +157,42 @@ export interface SupplierOptionResponse {
   email?: string
   address?: string
 }
+
+export interface RestockPrefillCandidateSupplier {
+  supplierId: string
+  supplierCode: string
+  supplierName: string
+  matchedSkuCount: number
+  suppliesAllSelected: boolean
+}
+
+export interface RestockPrefillItemSupplierOption {
+  supplierId: string
+  supplierCode: string
+  supplierName: string
+  lastSupplyPrice?: number | null
+}
+
+export interface RestockPrefillItem {
+  variantId: string
+  sku: string
+  productName: string
+  unit: string
+  active: boolean
+  onHandQty: number
+  reservedQty: number
+  availableQty: number
+  minimumQty: number
+  maximumQty?: number | null
+  incomingQty: number
+  suggestedQty: number
+  alreadyCoveredByIncoming: boolean
+  lastSupplyPrice?: number | null
+  supplierOptions: RestockPrefillItemSupplierOption[]
+}
+
+export interface PurchaseOrderRestockPrefillResponse {
+  preferredSupplierId?: string | null
+  candidateSuppliers: RestockPrefillCandidateSupplier[]
+  items: RestockPrefillItem[]
+}

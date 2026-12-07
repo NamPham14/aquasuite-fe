@@ -9,6 +9,8 @@ import {
   ReceiptText,
   LifeBuoy,
   Warehouse,
+  TrendingUp,
+  Boxes,
 } from 'lucide-react'
 import { useAuth } from '../../features/iam/hooks/useAuth.ts'
 import { OwnerDashboard } from '../../features/dashboard'
@@ -61,6 +63,20 @@ const QUICK_ACTIONS = [
     roles: ['SHOP_OWNER', 'ACCOUNTANT'],
   },
   {
+    title: 'Báo cáo doanh thu',
+    description: 'Phân tích doanh thu theo kỳ, kênh bán, danh mục và xuất Excel/PDF.',
+    to: '/app/reports/revenue',
+    icon: TrendingUp,
+    roles: ['SHOP_OWNER', 'ACCOUNTANT'],
+  },
+  {
+    title: 'Định giá tồn kho',
+    description: 'Theo dõi giá trị tồn kho, hàng chậm luân chuyển và xuất báo cáo.',
+    to: '/app/reports/inventory-valuation',
+    icon: Boxes,
+    roles: ['SHOP_OWNER', 'ACCOUNTANT'],
+  },
+  {
     title: 'Yêu cầu bảo hành',
     description: 'Tiếp nhận và xử lý phiếu bảo hành từ khách hàng.',
     to: '/app/warranty-tickets',
@@ -76,7 +92,7 @@ export function DashboardPage() {
   const roleQuickActions = QUICK_ACTIONS.filter((action) =>
     action.roles.some((r) => roles.includes(r)),
   )
-  const visibleQuickActions = (roleQuickActions.length > 0 ? roleQuickActions : QUICK_ACTIONS).slice(0, 4)
+  const visibleQuickActions = (roleQuickActions.length > 0 ? roleQuickActions : QUICK_ACTIONS).slice(0, 6)
 
   return (
     <ManagementPageShell>
@@ -89,20 +105,43 @@ export function DashboardPage() {
             : `Xin chào, ${user?.username || 'bạn'}! Chọn nghiệp vụ bạn cần làm hôm nay.`
         }
         actions={
-          <Link
-            to="/app/system-info"
-            className="inline-flex h-10 items-center gap-2 rounded-control border border-aqs-border bg-aqs-surface px-3.5 text-sm font-medium text-aqs-ink transition-colors hover:border-aqs-border-strong hover:bg-aqs-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqs-accent"
-          >
-            <UserRound className="h-4 w-4 text-aqs-ink-muted" aria-hidden="true" />
-            Hồ sơ cá nhân
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {isShopOwner && (
+              <>
+                <Link
+                  to="/app/reports/revenue"
+                  className="inline-flex h-10 items-center gap-2 rounded-control border border-aqs-border bg-aqs-surface px-3.5 text-sm font-medium text-aqs-ink transition-colors hover:border-aqs-border-strong hover:bg-aqs-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqs-accent"
+                >
+                  <TrendingUp className="h-4 w-4 text-aqs-accent" aria-hidden="true" />
+                  Báo cáo doanh thu
+                </Link>
+                <Link
+                  to="/app/reports/inventory-valuation"
+                  className="inline-flex h-10 items-center gap-2 rounded-control border border-aqs-border bg-aqs-surface px-3.5 text-sm font-medium text-aqs-ink transition-colors hover:border-aqs-border-strong hover:bg-aqs-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqs-accent"
+                >
+                  <Boxes className="h-4 w-4 text-aqs-accent" aria-hidden="true" />
+                  Định giá tồn kho
+                </Link>
+              </>
+            )}
+            <Link
+              to="/app/system-info"
+              className="inline-flex h-10 items-center gap-2 rounded-control border border-aqs-border bg-aqs-surface px-3.5 text-sm font-medium text-aqs-ink transition-colors hover:border-aqs-border-strong hover:bg-aqs-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqs-accent"
+            >
+              <UserRound className="h-4 w-4 text-aqs-ink-muted" aria-hidden="true" />
+              Hồ sơ cá nhân
+            </Link>
+          </div>
         }
       />
 
       {isShopOwner ? (
         <OwnerDashboard />
       ) : (
-      <section aria-label="Lối tắt nghiệp vụ nhanh" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section
+        aria-label="Lối tắt nghiệp vụ nhanh"
+        className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${visibleQuickActions.length > 4 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}
+      >
         {visibleQuickActions.map((action) => {
           const Icon = action.icon
           return (

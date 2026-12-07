@@ -137,6 +137,10 @@ export function InventoryPage() {
     resetFilters()
   }
 
+  const handleOpenCreatePoForVariant = (variantId: string) => {
+    navigate(`/app/purchase-orders/new?variantIds=${encodeURIComponent(variantId)}`)
+  }
+
   const columns: readonly ManagementTableColumn<InventoryListItem>[] = [
     {
       key: 'product',
@@ -254,23 +258,41 @@ export function InventoryPage() {
       align: 'center',
       cell: (r) => {
         const s = summariesMap?.[r.variantId]
+        const hasOpenPo = Boolean(s && s.openPoCount > 0)
+        const needsOrder =
+          s?.restockActionHint === 'NEED_ORDER' ||
+          (!hasOpenPo && (r.status === 'LOW_STOCK' || r.status === 'OUT_OF_STOCK'))
+        const needsMoreDespiteIncoming = hasOpenPo && s?.restockActionHint === 'INCOMING_PARTIAL'
+
         return (
           <div className="flex flex-wrap items-center justify-center gap-1.5">
-            {s && s.openPoCount > 0 ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<Truck />}
-                onClick={() => setDetailState({ item: r, tab: 'po' })}
-              >
-                Theo dõi PO
-              </Button>
-            ) : s?.restockActionHint === 'NEED_ORDER' ? (
+            {hasOpenPo ? (
+              <>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<Truck />}
+                  onClick={() => setDetailState({ item: r, tab: 'po' })}
+                >
+                  Theo dõi PO
+                </Button>
+                {needsMoreDespiteIncoming && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<Plus />}
+                    onClick={() => handleOpenCreatePoForVariant(r.variantId)}
+                  >
+                    Đặt thêm
+                  </Button>
+                )}
+              </>
+            ) : needsOrder ? (
               <Button
                 variant="secondary"
                 size="sm"
                 icon={<Plus />}
-                onClick={() => navigate('/app/purchase-orders/new')}
+                onClick={() => handleOpenCreatePoForVariant(r.variantId)}
               >
                 Đặt mua
               </Button>

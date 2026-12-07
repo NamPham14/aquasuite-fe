@@ -1,6 +1,7 @@
-import { useState, useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  AlertTriangle,
   PackagePlus,
   Trash2,
   Sparkles,
@@ -15,15 +16,22 @@ import { toast } from 'sonner'
 import {
   useGetActiveSuppliersQuery,
   useLazyGetLowStockSuggestionsQuery,
+  useLazyGetRestockPrefillQuery,
 } from '../api/purchaseOrderApi'
 import type {
   PurchaseOrderResponse,
   CreatePurchaseOrderRequest,
   UpdatePurchaseOrderRequest,
   SupplierItemOptionResponse,
+  RestockPrefillItemSupplierOption,
 } from '../types/purchaseOrder.types'
 import { ProductSelectDrawer } from './ProductSelectDrawer'
-import { buildAutoFillRows } from '../lib/poAutoFill'
+import {
+  buildAutoFillRows,
+  buildRestockPrefillRows,
+  resolveLastSupplyPriceForSupplier,
+} from '../lib/poAutoFill'
+import { Notice } from '../../../shared/ui/Badge'
 
 export interface EditorItemRow {
   variantId: string
@@ -33,11 +41,20 @@ export interface EditorItemRow {
   quantity: number | string
   unitCost?: number | string | null
   lastSupplyPrice?: number | null
+  active?: boolean
+  availableQty?: number
+  minimumQty?: number
+  maximumQty?: number | null
+  incomingQty?: number
+  alreadyCoveredByIncoming?: boolean
+  supplierOptions?: RestockPrefillItemSupplierOption[]
+  fromInventoryPrefill?: boolean
 }
 
 interface PurchaseOrderEditorProps {
   mode: 'create' | 'edit'
   initialData?: PurchaseOrderResponse
+  prefillVariantIds?: string[]
   isSubmitting?: boolean
   onSubmitCreate?: (data: CreatePurchaseOrderRequest) => Promise<void>
   onSubmitEdit?: (data: UpdatePurchaseOrderRequest) => Promise<void>
@@ -46,6 +63,7 @@ interface PurchaseOrderEditorProps {
 export function PurchaseOrderEditor({
   mode,
   initialData,
+  prefillVariantIds = [],
   isSubmitting = false,
   onSubmitCreate,
   onSubmitEdit,
@@ -74,10 +92,69 @@ export function PurchaseOrderEditor({
 
   // Drawer & Autofill State
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
+  const appliedPrefillKeyRef = useRef<string | null>(null)
+  const hasPrefillRequest = mode === 'create' && prefillVariantIds.length > 0
+  const prefillKey = prefillVariantIds.join(',')
 
   // Queries (Real APIs)
   const { data: suppliers = [], isLoading: isLoadingSuppliers } = useGetActiveSuppliersQuery()
   const [triggerLowStock, { isFetching: isAutofilling }] = useLazyGetLowStockSuggestionsQuery()
+  const [
+    triggerRestockPrefill,
+    { data: prefillData, isFetching: isLoadingPrefill, isError: isPrefillError },
+  ] = useLazyGetRestockPrefillQuery()
+
+  // Tự động điền dữ liệu khởi tạo (SKU, số lượng gợi ý, NCC gợi ý) đúng 1 lần khi mở từ Tồn kho
+  useEffect(() => {
+    if (!hasPrefillRequest || appliedPrefillKeyRef.current === prefillKey) {
+      return
+    }
+    let cancelled = false
+    appliedPrefillKeyRef.current = prefillKey
+
+    triggerRestockPrefill(prefillVariantIds)
+      .unwrap()
+      .then((data) => {
+        if (cancelled) return
+        const prefillRows = buildRestockPrefillRows(data)
+        if (prefillRows.length > 0) {
+          setItems(prefillRows)
+        }
+
+        if (data.preferredSupplierId) {
+          setSupplierId((current) => current || data.preferredSupplierId || '')
+          toast.success(
+            `Đã tự động điền ${prefillRows.length} sản phẩm và nhà cung cấp gợi ý từ Tồn kho`
+          )
+        } else if (prefillRows.length > 0) {
+          toast.info(
+            `Đã tự động điền ${prefillRows.length} sản phẩm từ Tồn kho. Vui lòng chọn nhà cung cấp để tạo đơn.`
+          )
+        }
+      })
+      .catch(() => {
+        // Trạng thái lỗi hiển thị qua Notice (isPrefillError) để tránh hiện lặp toast
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [hasPrefillRequest, prefillKey, prefillVariantIds, triggerRestockPrefill])
+
+  const candidateSupplierIds = useMemo(
+    () => new Set((prefillData?.candidateSuppliers ?? []).map((c) => c.supplierId)),
+    [prefillData]
+  )
+
+  const otherSuppliers = useMemo(
+    () => suppliers.filter((s) => !candidateSupplierIds.has(s.supplierId)),
+    [suppliers, candidateSupplierIds]
+  )
+
+  const hasPrefilledItems = useMemo(
+    () => items.some((it) => it.fromInventoryPrefill),
+    [items]
+  )
 
   const selectedSupplier = useMemo(
     () => suppliers.find((s) => s.supplierId === supplierId),
@@ -196,6 +273,10 @@ export function PurchaseOrderEditor({
 
     // Validate quantities and unit costs
     for (const it of items) {
+      if (it.active === false) {
+        toast.error(`Sản phẩm "${it.productName}" (${it.sku}) đang ngừng hoạt động, vui lòng xóa khỏi đơn trước khi lưu`)
+        return
+      }
       const q = typeof it.quantity === 'number' ? it.quantity : parseFloat(String(it.quantity))
       if (isNaN(q) || q <= 0) {
         toast.error(`Số lượng của "${it.productName}" không hợp lệ (phải là số lớn hơn 0, không được nhập chữ hay số âm)`)
@@ -245,8 +326,59 @@ export function PurchaseOrderEditor({
     }
   }
 
+  const handleSupplierChange = (nextSupplierId: string) => {
+    const previousSupplierId = supplierId
+    setSupplierId(nextSupplierId)
+
+    // Giữ nguyên các dòng đã tự động điền từ Tồn kho (hoặc khi chọn NCC lần đầu) để tránh mất dữ liệu vừa prefill
+    if (!previousSupplierId || hasPrefilledItems) {
+      setItems((prev) =>
+        prev.map((row) => {
+          if (!row.supplierOptions?.length) return row
+          const nextPrice = resolveLastSupplyPriceForSupplier(row.supplierOptions, nextSupplierId)
+          return {
+            ...row,
+            lastSupplyPrice: nextPrice,
+            unitCost: nextPrice,
+          }
+        })
+      )
+      return
+    }
+
+    setItems([]) // clear manually selected items when switching supplier in manual flow
+  }
+
   return (
     <form onSubmit={validateAndSubmit} noValidate className="space-y-6">
+      {/* Banner thông báo khi điều hướng từ Tồn kho sang Tạo PO */}
+      {hasPrefillRequest && isLoadingPrefill && (
+        <Notice tone="info" title="Đang khởi tạo dữ liệu từ Tồn kho…">
+          Hệ thống đang lấy thông tin SKU, nhà cung cấp gợi ý và số lượng đề xuất nhập bổ sung.
+        </Notice>
+      )}
+      {hasPrefillRequest && isPrefillError && (
+        <Notice tone="warning" title="Không tải được dữ liệu gợi ý từ Tồn kho">
+          Không thể tự động điền sản phẩm từ tồn kho. Bạn vẫn có thể chọn nhà cung cấp và thêm sản phẩm thủ công bên dưới.
+        </Notice>
+      )}
+      {hasPrefillRequest && prefillData && !isLoadingPrefill && (
+        <Notice
+          tone={supplierId ? 'info' : 'warning'}
+          title={
+            supplierId
+              ? `Đã điền sẵn ${prefillData.items.length} sản phẩm từ màn hình Tồn kho`
+              : `Đã điền sẵn ${prefillData.items.length} sản phẩm — vui lòng chọn Nhà cung cấp`
+          }
+        >
+          {supplierId
+            ? 'Số lượng gợi ý được tính từ ngưỡng tồn an toàn và hàng đang chờ nhập (PO). Bạn có thể chỉnh sửa nhà cung cấp hoặc số lượng trước khi lưu đơn nháp.'
+            : prefillData.candidateSuppliers.length > 0
+              ? 'Các sản phẩm thuộc nhiều nhà cung cấp khác nhau; danh sách sản phẩm đã được giữ sẵn bên dưới để bạn chọn nhà cung cấp phù hợp.'
+              : 'Sản phẩm chưa gắn nhà cung cấp mặc định. Hãy chọn nhà cung cấp ở ô bên dưới — danh sách sản phẩm đã điền sẵn sẽ được giữ nguyên.'}
+        </Notice>
+      )}
+
       {/* Header card */}
       <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
         <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -300,19 +432,44 @@ export function PurchaseOrderEditor({
             {mode === 'create' ? (
               <select
                 value={supplierId}
-                onChange={(e) => {
-                  setSupplierId(e.target.value)
-                  setItems([]) // clear items if supplier changes
-                }}
-                disabled={isLoadingSuppliers}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white"
+                onChange={(e) => handleSupplierChange(e.target.value)}
+                disabled={isLoadingSuppliers || isLoadingPrefill}
+                className={`w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white ${
+                  hasPrefilledItems && !supplierId
+                    ? 'border-amber-400 ring-1 ring-amber-300'
+                    : 'border-slate-200'
+                }`}
               >
                 <option value="">-- Chọn nhà cung cấp --</option>
-                {suppliers.map((s) => (
-                  <option key={s.supplierId} value={s.supplierId}>
-                    {s.supplierName} ({s.supplierCode})
-                  </option>
-                ))}
+                {prefillData && prefillData.candidateSuppliers.length > 0 ? (
+                  <>
+                    <optgroup label="Nhà cung cấp gợi ý cho sản phẩm đã chọn">
+                      {prefillData.candidateSuppliers.map((c) => (
+                        <option key={c.supplierId} value={c.supplierId}>
+                          {c.supplierName} ({c.supplierCode})
+                          {prefillData.items.length > 1
+                            ? ` — ${c.matchedSkuCount}/${prefillData.items.length} SKU`
+                            : ' — NCC cung ứng'}
+                        </option>
+                      ))}
+                    </optgroup>
+                    {otherSuppliers.length > 0 && (
+                      <optgroup label="Nhà cung cấp khác">
+                        {otherSuppliers.map((s) => (
+                          <option key={s.supplierId} value={s.supplierId}>
+                            {s.supplierName} ({s.supplierCode})
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </>
+                ) : (
+                  suppliers.map((s) => (
+                    <option key={s.supplierId} value={s.supplierId}>
+                      {s.supplierName} ({s.supplierCode})
+                    </option>
+                  ))
+                )}
               </select>
             ) : (
               <div className="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium">
@@ -443,7 +600,46 @@ export function PurchaseOrderEditor({
                       {row.sku}
                     </td>
                     <td className="px-4 py-3 font-medium text-slate-800">
-                      {row.productName}
+                      <div>{row.productName}</div>
+                      {row.fromInventoryPrefill && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-normal text-slate-500">
+                          <span>
+                            Khả dụng: <strong className="text-slate-700">{row.availableQty ?? 0}</strong>
+                          </span>
+                          <span>·</span>
+                          <span>
+                            Ngưỡng min: <strong className="text-slate-700">{row.minimumQty ?? 0}</strong>
+                          </span>
+                          {row.maximumQty !== null && row.maximumQty !== undefined && (
+                            <>
+                              <span>·</span>
+                              <span>
+                                Max: <strong className="text-slate-700">{row.maximumQty}</strong>
+                              </span>
+                            </>
+                          )}
+                          {(row.incomingQty ?? 0) > 0 && (
+                            <>
+                              <span>·</span>
+                              <span className="text-sky-700 font-medium">
+                                Đang về (PO): +{row.incomingQty}
+                              </span>
+                            </>
+                          )}
+                          {row.alreadyCoveredByIncoming && (
+                            <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-800 border border-amber-200">
+                              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                              Hàng đang về đã đủ ngưỡng
+                            </span>
+                          )}
+                          {row.active === false && (
+                            <span className="inline-flex items-center gap-1 rounded bg-rose-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-rose-700 border border-rose-200">
+                              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                              SKU ngừng hoạt động
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-center text-xs text-slate-600 font-medium">
                       {row.unit}
