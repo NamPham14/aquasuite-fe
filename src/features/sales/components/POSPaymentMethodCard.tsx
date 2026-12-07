@@ -183,6 +183,11 @@ export function POSPaymentMethodCard({
                     ? 'Đủ điều kiện mua nợ!'
                     : `Không đủ điều kiện mua nợ (${creditResult.reasonCode || 'Vượt hạn mức/Nợ xấu'})`}
                 </div>
+                {!creditResult.approved && (
+                  <div className="mt-0.5 text-[10.5px] text-rose-700">
+                    Không hỗ trợ duyệt vượt hạn mức. Khách hàng cần thanh toán dư nợ hiện tại để hồi hạn mức trước khi ghi nợ tiếp.
+                  </div>
+                )}
                 <div className="mt-0.5 text-[10.5px] space-x-2">
                   <span>Hạn mức: {formatMoney(creditResult.creditLimit || 0)}</span>
                   <span>•</span>

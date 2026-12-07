@@ -205,6 +205,9 @@ export function QuotationDetailPage() {
   const needsCreditApprovalInModal = Boolean(
     convertDebtContext.hasDebtTerms && creditCheckResult && !creditCheckResult.approved
   )
+  const hasUnpaidDebtBlockInModal = Boolean(
+    needsCreditApprovalInModal && (creditCheckResult?.outstandingBalance ?? 0) > 0
+  )
 
   const formatMoney = (val?: number) => {
     if (val === undefined || isNaN(val)) return '0 đ'
@@ -892,6 +895,36 @@ export function QuotationDetailPage() {
                       Khách hàng đủ điều kiện ghi nợ cho đơn hàng này. Hạn mức khả dụng hiện tại: <strong>{formatMoney(creditCheckResult.availableCredit)}</strong> (Hạn mức cấp: {formatMoney(creditCheckResult.creditLimit)}).
                     </p>
                   </div>
+                ) : hasUnpaidDebtBlockInModal ? (
+                  <div className="p-3.5 bg-rose-50 rounded-lg border border-rose-300 text-rose-900 space-y-2.5">
+                    <div className="flex items-center gap-2 font-bold text-xs text-rose-900">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span>Không đủ hạn mức công nợ — Không hỗ trợ duyệt vượt hạn mức</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 text-[11px] bg-white/80 p-2.5 rounded border border-rose-200">
+                      <div>
+                        <span className="text-slate-500">Hạn mức được cấp:</span>{' '}
+                        <strong className="text-slate-800">{formatMoney(creditCheckResult.creditLimit)}</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Dư nợ hiện tại:</span>{' '}
+                        <strong className="text-rose-700">{formatMoney(creditCheckResult.outstandingBalance)}</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Khả dụng còn lại:</span>{' '}
+                        <strong className="text-slate-600">{formatMoney(creditCheckResult.availableCredit)}</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-500">Tiền nợ đơn này:</span>{' '}
+                        <strong className="text-rose-800">{formatMoney(convertDebtContext.remainingDebtAmount)}</strong>
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] text-rose-800 leading-relaxed">
+                      Khách hàng đang còn dư nợ chưa thanh toán. Hệ thống không cho phép duyệt vượt hạn mức hoặc tăng hạn mức khi còn nợ — vui lòng thanh toán hết công nợ hiện tại để hồi hạn mức trước khi ghi nợ tiếp hoặc cập nhật lại hạn mức.
+                    </p>
+                  </div>
                 ) : (
                   <div className="p-3.5 bg-amber-50 rounded-lg border border-amber-300 text-amber-900 space-y-2.5">
                     <div className="flex items-center gap-2 font-bold text-xs text-amber-900">
@@ -981,7 +1014,16 @@ export function QuotationDetailPage() {
               >
                 Hủy bỏ
               </button>
-              {needsCreditApprovalInModal ? (
+              {hasUnpaidDebtBlockInModal ? (
+                <button
+                  type="button"
+                  disabled
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-rose-200 text-rose-800 font-bold cursor-not-allowed"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>Cần thanh toán dư nợ để hồi hạn mức</span>
+                </button>
+              ) : needsCreditApprovalInModal ? (
                 <button
                   type="button"
                   onClick={handleConfirmConvertToOrder}
