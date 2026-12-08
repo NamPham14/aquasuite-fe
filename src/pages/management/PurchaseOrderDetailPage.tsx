@@ -443,6 +443,27 @@ export function PurchaseOrderDetailPage() {
             void handleExportGoodsReceiptPdf(goodsReceiptId, receiptCode)
           }
           exportingReceiptId={exportingReceiptId}
+          onCreatePaymentVoucher={
+            canReceiveStock
+              ? (rc) => {
+                  navigate('/app/payment-vouchers', {
+                    state: {
+                      grnPrefill: {
+                        goodsReceiptId: rc.goodsReceiptId,
+                        receiptCode: rc.receiptCode,
+                        receiptDate: rc.receiptDate,
+                        supplierInvoiceNo: rc.supplierInvoiceNo || '',
+                        totalAmount: rc.totalAmount,
+                        poCode: po.poCode,
+                        supplierId: po.supplierId,
+                        supplierName: po.supplierName || '',
+                        supplierPhone: po.supplierPhone || '',
+                      },
+                    },
+                  })
+                }
+              : undefined
+          }
         />
       )}
 

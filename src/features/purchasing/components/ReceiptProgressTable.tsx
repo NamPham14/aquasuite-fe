@@ -1,4 +1,4 @@
-import { ArrowDownToLine, CheckCircle2, Clock, Eye, FileDown, Loader2 } from 'lucide-react'
+import { ArrowDownToLine, Banknote, CheckCircle2, Clock, Eye, FileDown, Loader2 } from 'lucide-react'
 import type {
   PurchaseOrderItemResponse,
   PurchaseOrderReceiptItemResponse,
@@ -11,6 +11,7 @@ interface ReceiptProgressTableProps {
   onViewReceipt?: (goodsReceiptId: string) => void
   onExportReceiptPdf?: (goodsReceiptId: string, receiptCode: string) => void
   exportingReceiptId?: string | null
+  onCreatePaymentVoucher?: (receipt: PurchaseOrderReceiptItemResponse) => void
 }
 
 export function ReceiptProgressTable({
@@ -20,6 +21,7 @@ export function ReceiptProgressTable({
   onViewReceipt,
   onExportReceiptPdf,
   exportingReceiptId = null,
+  onCreatePaymentVoucher,
 }: ReceiptProgressTableProps) {
   const formatNumber = (val: number) => {
     return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(val)
@@ -135,12 +137,19 @@ export function ReceiptProgressTable({
                   <th className="px-4 py-3 text-center">Trạng thái</th>
                   <th className="px-4 py-3 text-right">Tổng giá trị</th>
                   <th className="px-4 py-3">Thời điểm xác nhận</th>
-                  {canViewReceipt && <th className="px-4 py-3 text-right">Thao tác</th>}
+                  {(canViewReceipt || Boolean(onCreatePaymentVoucher)) && (
+                    <th className="px-4 py-3 text-right">Thao tác</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {receipts.map((rc) => {
                   const isExporting = exportingReceiptId === rc.goodsReceiptId
+                  const showActionsColumn = canViewReceipt || Boolean(onCreatePaymentVoucher)
+                  const canPay =
+                    Boolean(onCreatePaymentVoucher) &&
+                    rc.status === 'CONFIRMED' &&
+                    rc.totalAmount > 0
                   return (
                     <tr key={rc.goodsReceiptId} className="hover:bg-slate-50/50 transition-colors">
                       <td className="px-4 py-3 font-mono font-semibold text-sky-600">
@@ -175,10 +184,10 @@ export function ReceiptProgressTable({
                       <td className="px-4 py-3 text-xs text-slate-500 font-mono">
                         {rc.confirmedAt ? new Date(rc.confirmedAt).toLocaleString('vi-VN') : '—'}
                       </td>
-                      {canViewReceipt && (
+                      {showActionsColumn && (
                         <td className="px-4 py-3 text-right">
-                          <div className="inline-flex items-center justify-end gap-1.5">
-                            {onViewReceipt && (
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            {canViewReceipt && onViewReceipt && (
                               <button
                                 type="button"
                                 onClick={() => onViewReceipt(rc.goodsReceiptId)}
@@ -188,7 +197,7 @@ export function ReceiptProgressTable({
                                 Xem chi tiết
                               </button>
                             )}
-                            {onExportReceiptPdf && (
+                            {canViewReceipt && onExportReceiptPdf && (
                               <button
                                 type="button"
                                 disabled={isExporting}
@@ -202,6 +211,17 @@ export function ReceiptProgressTable({
                                   <FileDown className="w-3.5 h-3.5" />
                                 )}
                                 Xuất PDF
+                              </button>
+                            )}
+                            {canPay && onCreatePaymentVoucher && (
+                              <button
+                                type="button"
+                                onClick={() => onCreatePaymentVoucher(rc)}
+                                className="inline-flex items-center gap-1.5 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition-colors cursor-pointer"
+                                title={`Lập phiếu chi thanh toán NCC cho phiếu nhập ${rc.receiptCode}`}
+                              >
+                                <Banknote className="w-3.5 h-3.5" />
+                                Lập phiếu chi
                               </button>
                             )}
                           </div>
