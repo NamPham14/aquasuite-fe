@@ -65,7 +65,7 @@ export const warrantyApi = baseApi.injectEndpoints({
       providesTags: (_res, _err, id) => [{ type: 'WarrantyRecord', id }],
     }),
 
-    getWarrantyPolicies: builder.query<WarrantyPolicySummary[], void>({
+    getWarrantyRecordPolicies: builder.query<WarrantyPolicySummary[], void>({
       query: () => '/warranty-records/policies',
       transformResponse: (res: any) => res?.data ?? res ?? [],
       providesTags: [{ type: 'WarrantyPolicy', id: 'LIST' }],
@@ -146,7 +146,7 @@ export const warrantyApi = baseApi.injectEndpoints({
 export const {
   useGetWarrantyRecordsQuery,
   useGetWarrantyRecordByIdQuery,
-  useGetWarrantyPoliciesQuery,
+  useGetWarrantyRecordPoliciesQuery,
   useGetVariantWarrantyInfoQuery,
   useCreateWarrantyFromOrderMutation,
   useCreateAdHocWarrantyMutation,

@@ -37,7 +37,7 @@ function cleanParams(params?: Record<string, unknown>): Record<string, string> |
 
 export const financialReportApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getRevenueReport: builder.query<RevenueReportResponse, RevenueReportQueryParams | void>({
+    getFinancialRevenueReport: builder.query<RevenueReportResponse, RevenueReportQueryParams | void>({
       query: (params) => ({
         url: '/finance/reports/revenue',
         params: cleanParams(params ? { ...params } : undefined),
@@ -75,7 +75,7 @@ export const financialReportApi = baseApi.injectEndpoints({
       ],
     }),
 
-    getInventoryValuationReport: builder.query<InventoryValuationReportResponse, InventoryValuationQueryParams | void>({
+    getFinancialInventoryValuationReport: builder.query<InventoryValuationReportResponse, InventoryValuationQueryParams | void>({
       query: (params) => ({
         url: '/finance/reports/inventory-valuation',
         params: cleanParams(params ? { ...params } : undefined),
@@ -104,11 +104,11 @@ export const financialReportApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useGetRevenueReportQuery,
+  useGetFinancialRevenueReportQuery,
   useGetPnlReportQuery,
   useGetPnlDrilldownQuery,
   useGetDebtAgingReportQuery,
-  useGetInventoryValuationReportQuery,
+  useGetFinancialInventoryValuationReportQuery,
   useLazyExportFinancialReportExcelQuery,
   useLazyExportFinancialReportPdfQuery,
 } = financialReportApi

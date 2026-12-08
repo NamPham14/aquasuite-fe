@@ -12,7 +12,7 @@ import {
   useCreateAdHocWarrantyMutation,
   useCreateWarrantyFromOrderMutation,
   useGetVariantWarrantyInfoQuery,
-  useGetWarrantyPoliciesQuery,
+  useGetWarrantyRecordPoliciesQuery,
 } from '../api/warrantyApi'
 import {
   createAdHocWarrantySchema,
@@ -68,7 +68,7 @@ export function CreateWarrantyModal({
   const { data: customers = [] } = useGetCustomerOptionsQuery()
   const { data: catalogItems = [] } = useGetSalesCatalogItemsQuery()
   const skuItems = useMemo(() => catalogItems.filter((item) => !item.isCombo), [catalogItems])
-  const { data: policies = [] } = useGetWarrantyPoliciesQuery()
+  const { data: policies = [] } = useGetWarrantyRecordPoliciesQuery()
 
   // ===== Form 1: Từ đơn hàng =====
   const orderForm = useForm<CreateWarrantyFromOrderValues>({

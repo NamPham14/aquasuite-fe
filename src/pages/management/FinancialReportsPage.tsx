@@ -19,10 +19,10 @@ import { toast } from 'sonner'
 import { useAuth } from '../../features/iam/hooks/useAuth'
 import {
   useGetDebtAgingReportQuery,
-  useGetInventoryValuationReportQuery,
+  useGetFinancialInventoryValuationReportQuery,
   useGetPnlDrilldownQuery,
   useGetPnlReportQuery,
-  useGetRevenueReportQuery,
+  useGetFinancialRevenueReportQuery,
   useLazyExportFinancialReportExcelQuery,
   useLazyExportFinancialReportPdfQuery,
 } from '../../features/finance/api/financialReportApi'
@@ -224,7 +224,7 @@ export function FinancialReportsPage() {
 
   const dateRangeInvalid = Boolean(fromDate && toDate && fromDate > toDate)
 
-  const revenueQuery = useGetRevenueReportQuery(
+  const revenueQuery = useGetFinancialRevenueReportQuery(
     {
       from: fromDate || undefined,
       to: toDate || undefined,
@@ -258,7 +258,7 @@ export function FinancialReportsPage() {
     { skip: !canView || activeTab !== 'aging' },
   )
 
-  const inventoryQuery = useGetInventoryValuationReportQuery(
+  const inventoryQuery = useGetFinancialInventoryValuationReportQuery(
     {
       warehouseCode: debouncedWarehouse || undefined,
       keyword: debouncedInventoryKeyword || undefined,
