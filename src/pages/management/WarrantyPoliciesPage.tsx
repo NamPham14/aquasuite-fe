@@ -83,7 +83,10 @@ export function WarrantyPoliciesPage() {
     }
     try {
       const payload = { ...form, policyName: form.policyName.trim(), coverageConditions: form.coverageConditions.trim() }
-      if (dialog === 'create') await createPolicy(payload).unwrap()
+      if (dialog === 'create') {
+        await createPolicy(payload).unwrap()
+        setPage(0)
+      }
       if (dialog === 'edit' && selected) await updatePolicy({ policyId: selected.policyId, body: payload }).unwrap()
       toast.success(dialog === 'create' ? 'Tạo chính sách bảo hành thành công.' : 'Cập nhật chính sách bảo hành thành công.')
       setDialog(null)

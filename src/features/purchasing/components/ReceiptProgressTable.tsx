@@ -1,4 +1,4 @@
-import { ArrowDownToLine, CheckCircle2, Clock } from 'lucide-react'
+import { ArrowDownToLine, Banknote, CheckCircle2, Clock } from 'lucide-react'
 import type {
   PurchaseOrderItemResponse,
   PurchaseOrderReceiptItemResponse,
@@ -7,9 +7,14 @@ import type {
 interface ReceiptProgressTableProps {
   items: PurchaseOrderItemResponse[]
   receipts?: PurchaseOrderReceiptItemResponse[]
+  onCreatePaymentVoucher?: (receipt: PurchaseOrderReceiptItemResponse) => void
 }
 
-export function ReceiptProgressTable({ items, receipts = [] }: ReceiptProgressTableProps) {
+export function ReceiptProgressTable({
+  items,
+  receipts = [],
+  onCreatePaymentVoucher,
+}: ReceiptProgressTableProps) {
   const formatNumber = (val: number) => {
     return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(val)
   }
@@ -124,6 +129,9 @@ export function ReceiptProgressTable({ items, receipts = [] }: ReceiptProgressTa
                   <th className="px-4 py-3 text-center">Trạng thái</th>
                   <th className="px-4 py-3 text-right">Tổng giá trị</th>
                   <th className="px-4 py-3">Thời điểm xác nhận</th>
+                  {onCreatePaymentVoucher && (
+                    <th className="px-4 py-3 text-right">Thanh toán NCC</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -150,6 +158,23 @@ export function ReceiptProgressTable({ items, receipts = [] }: ReceiptProgressTa
                     <td className="px-4 py-3 text-xs text-slate-500 font-mono">
                       {rc.confirmedAt ? new Date(rc.confirmedAt).toLocaleString('vi-VN') : '—'}
                     </td>
+                    {onCreatePaymentVoucher && (
+                      <td className="px-4 py-3 text-right">
+                        {rc.status === 'CONFIRMED' && rc.totalAmount > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => onCreatePaymentVoucher(rc)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition-colors cursor-pointer"
+                            title={`Lập phiếu chi thanh toán NCC cho phiếu nhập ${rc.receiptCode}`}
+                          >
+                            <Banknote className="w-3.5 h-3.5" />
+                            Lập phiếu chi
+                          </button>
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

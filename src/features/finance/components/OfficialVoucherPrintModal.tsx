@@ -109,7 +109,19 @@ export function mapVoucherDetailToPrintData(voucher: PaymentVoucherDetailRespons
     counterpartyAddress: voucher.recipientAddress,
     reason: voucher.reason,
     attachedDocCount: voucher.attachedDocCount,
-    attachedDocRefs: voucher.attachedDocRefs,
+    attachedDocRefs: voucher.attachedDocRefs
+      ? voucher.attachedDocRefs
+          .split(/\s*;\s*/)
+          .map((part) => {
+            const trimmed = part.trim()
+            if (!trimmed.startsWith('file:')) return trimmed
+            const rest = trimmed.slice(5)
+            const sep = rest.indexOf('|')
+            return sep > 0 ? rest.slice(sep + 1).trim() : rest.trim()
+          })
+          .filter(Boolean)
+          .join(', ')
+      : voucher.attachedDocRefs,
     payerCompanyName: voucher.officialForm?.payerCompanyName ?? STORE_DOCUMENT_PROFILE.name,
     payerCompanyAddress: STORE_DOCUMENT_PROFILE.address,
     payerBankName: voucher.officialForm?.payerBankName ?? voucher.cashAccountBankName,

@@ -1,4 +1,5 @@
-import { useDeferredValue, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Banknote,
   BookOpen,
@@ -6,15 +7,19 @@ import {
   Check,
   CheckCircle2,
   Edit3,
+  ExternalLink,
   Eye,
   FileText,
   Landmark,
+  Loader2,
+  Paperclip,
   Plus,
   Printer,
   RefreshCw,
   RotateCcw,
   Send,
   ShieldAlert,
+  Upload,
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -73,6 +78,10 @@ import {
   mapVoucherDetailToPrintData,
   type OfficialVoucherFormType,
 } from '../../features/finance/components/OfficialVoucherPrintModal.tsx'
+import {
+  useLazyFetchAccountingDocumentBlobQuery,
+  useUploadAccountingDocumentMutation,
+} from '../../features/finance/api/accountingDocumentApi.ts'
 
 type ActiveTab = 'vouchers' | 'refunds' | 'ledger'
 
@@ -131,6 +140,59 @@ function getMonthBounds() {
   return { from: `${y}-${m}-01`, to: `${y}-${m}-${d}` }
 }
 
+interface AttachedDocFile {
+  fileName: string
+  originalFileName: string
+}
+
+interface GrnVoucherPrefillState {
+  goodsReceiptId: string
+  receiptCode: string
+  receiptDate?: string
+  supplierInvoiceNo?: string
+  totalAmount: number
+  poCode: string
+  supplierId: string
+  supplierName?: string
+  supplierPhone?: string
+}
+
+const FILE_TOKEN_PREFIX = 'file:'
+
+function parseAttachedDocRefs(raw?: string | null): { textRefs: string; files: AttachedDocFile[] } {
+  if (!raw || !raw.trim()) return { textRefs: '', files: [] }
+  const parts = raw.split(/\s*;\s*/).map((p) => p.trim()).filter(Boolean)
+  const textParts: string[] = []
+  const files: AttachedDocFile[] = []
+  for (const part of parts) {
+    if (part.startsWith(FILE_TOKEN_PREFIX)) {
+      const rest = part.slice(FILE_TOKEN_PREFIX.length)
+      const sepIdx = rest.indexOf('|')
+      if (sepIdx > 0) {
+        files.push({
+          fileName: rest.slice(0, sepIdx).trim(),
+          originalFileName: rest.slice(sepIdx + 1).trim() || rest.slice(0, sepIdx).trim(),
+        })
+      } else if (rest.trim()) {
+        files.push({ fileName: rest.trim(), originalFileName: rest.trim() })
+      }
+    } else {
+      textParts.push(part)
+    }
+  }
+  return { textRefs: textParts.join(' ; '), files }
+}
+
+function serializeAttachedDocRefs(textRefs: string, files: AttachedDocFile[]): string {
+  const parts: string[] = []
+  const trimmedText = textRefs.trim()
+  if (trimmedText) parts.push(trimmedText)
+  for (const f of files) {
+    parts.push(`${FILE_TOKEN_PREFIX}${f.fileName}|${f.originalFileName}`)
+  }
+  return parts.join(' ; ')
+}
+
 interface VoucherFormPrefill {
   mode: 'create' | 'edit'
   voucherId?: string
@@ -141,6 +203,8 @@ interface VoucherFormPrefill {
   customerId?: string
   orderId?: string
   linkedRefundTransactionId?: string
+  sourceGrnCode?: string
+  sourcePoCode?: string
   cashAccountId?: string
   targetCashAccountId?: string
   paymentMethod: VoucherPaymentMethod
@@ -158,6 +222,8 @@ interface VoucherFormPrefill {
 }
 
 export function PaymentVouchersPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const { user } = useAuth()
   const roles = user?.roles ?? []
   const isShopOwner = roles.some((r) => ['SHOP_OWNER', 'ROLE_SHOP_OWNER'].includes(r.toUpperCase()))
@@ -207,6 +273,45 @@ export function PaymentVouchersPage() {
       setSelectedLedgerAccountId(def.cashAccountId)
     }
   }, [cashAccounts, selectedLedgerAccountId])
+
+  // Auto-open & prefill payment voucher form when navigated from a Purchase Order's Goods Receipt (GRN)
+  const pendingGrnPrefill = (location.state as { grnPrefill?: GrnVoucherPrefillState } | null)?.grnPrefill
+  useEffect(() => {
+    if (!pendingGrnPrefill || cashAccountsQuery.isLoading) return
+    const preferredAcc =
+      activeCashAccounts.find((a) => a.accountType === 'BANK' && a.isDefault) ??
+      activeCashAccounts.find((a) => a.accountType === 'BANK') ??
+      activeCashAccounts[0]
+    const invSuffix = pendingGrnPrefill.supplierInvoiceNo
+      ? `, HĐ NCC: ${pendingGrnPrefill.supplierInvoiceNo}`
+      : ''
+    const refSummary = `${pendingGrnPrefill.receiptCode}${pendingGrnPrefill.supplierInvoiceNo ? ` · HĐ NCC: ${pendingGrnPrefill.supplierInvoiceNo}` : ''}`
+
+    setTab('vouchers')
+    setFormPrefill({
+      mode: 'create',
+      voucherBook: 'SQ-2026',
+      voucherCategory: 'SUPPLIER_PAYMENT',
+      payeeType: 'SUPPLIER',
+      supplierId: pendingGrnPrefill.supplierId,
+      sourceGrnCode: pendingGrnPrefill.receiptCode,
+      sourcePoCode: pendingGrnPrefill.poCode,
+      cashAccountId: preferredAcc?.cashAccountId ?? '',
+      paymentMethod: preferredAcc?.accountType === 'BANK' ? 'BANK_TRANSFER' : 'CASH',
+      isPnlCounted: false,
+      voucherDate: new Date().toISOString().slice(0, 10),
+      amount: String(pendingGrnPrefill.totalAmount),
+      paymentDiscountAmount: '0',
+      recipientName: pendingGrnPrefill.supplierName || 'Nhà cung cấp',
+      recipientAddress: pendingGrnPrefill.supplierPhone ? `SĐT: ${pendingGrnPrefill.supplierPhone}` : '',
+      recipientBankName: '',
+      recipientBankAccount: '',
+      reason: `Thanh toán tiền nhập hàng theo phiếu nhập kho ${pendingGrnPrefill.receiptCode} (Đơn mua ${pendingGrnPrefill.poCode}${invSuffix})`,
+      attachedDocCount: '1',
+      attachedDocRefs: refSummary,
+    })
+    navigate(location.pathname, { replace: true, state: null })
+  }, [pendingGrnPrefill, cashAccountsQuery.isLoading, activeCashAccounts, navigate, location.pathname])
 
   const statsQuery = useGetPaymentVoucherStatsQuery({
     ...(fromDate ? { from: fromDate } : {}),
@@ -1255,12 +1360,69 @@ function VoucherFormModal({
   const [recipientBankName, setRecipientBankName] = useState(prefill.recipientBankName)
   const [recipientBankAccount, setRecipientBankAccount] = useState(prefill.recipientBankAccount)
   const [reason, setReason] = useState(prefill.reason)
+  const initialParsedDocs = useMemo(() => parseAttachedDocRefs(prefill.attachedDocRefs), [prefill.attachedDocRefs])
   const [attachedDocCount, setAttachedDocCount] = useState(prefill.attachedDocCount)
-  const [attachedDocRefs, setAttachedDocRefs] = useState(prefill.attachedDocRefs)
+  const [attachedDocText, setAttachedDocText] = useState(initialParsedDocs.textRefs)
+  const [attachedFiles, setAttachedFiles] = useState<AttachedDocFile[]>(initialParsedDocs.files)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const [uploadDocument, uploadDocState] = useUploadAccountingDocumentMutation()
+  const [fetchDocBlob] = useLazyFetchAccountingDocumentBlobQuery()
   const [submitImmediately, setSubmitImmediately] = useState(true)
   const [approveAndPayNow, setApproveAndPayNow] = useState(false)
   const [instantBankRef, setInstantBankRef] = useState('')
   const [issues, setIssues] = useState<ValidationIssue[]>([])
+
+  async function handleDocumentFilesChange(e: ChangeEvent<HTMLInputElement>) {
+    const selectedFiles = Array.from(e.target.files ?? [])
+    if (selectedFiles.length === 0) return
+    const uploaded: AttachedDocFile[] = []
+    for (const file of selectedFiles) {
+      try {
+        const res = await uploadDocument(file).unwrap()
+        uploaded.push({
+          fileName: res.fileName,
+          originalFileName: res.originalFileName || file.name,
+        })
+      } catch (err) {
+        toast.error(`Tải tệp "${file.name}" thất bại: ${normalizeApiError(err).message}`, {
+          className: OPERATIONAL_TOAST_CLASS,
+        })
+      }
+    }
+    if (uploaded.length > 0) {
+      const nextFiles = [...attachedFiles, ...uploaded]
+      setAttachedFiles(nextFiles)
+      const currentCount = Number.parseInt(attachedDocCount || '0', 10) || 0
+      if (nextFiles.length > currentCount) {
+        setAttachedDocCount(String(nextFiles.length))
+      }
+      toast.success(`Đã tải lên ${uploaded.length} tệp chứng từ gốc.`, {
+        className: OPERATIONAL_TOAST_CLASS,
+      })
+    }
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  async function handleOpenAttachedFile(fileName: string) {
+    try {
+      const blob = await fetchDocBlob(fileName).unwrap()
+      const url = URL.createObjectURL(blob)
+      window.open(url, '_blank', 'noopener,noreferrer')
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (err) {
+      toast.error(`Không thể mở tệp chứng từ: ${normalizeApiError(err).message}`, {
+        className: OPERATIONAL_TOAST_CLASS,
+      })
+    }
+  }
+
+  function handleRemoveAttachedFile(fileName: string) {
+    const nextFiles = attachedFiles.filter((f) => f.fileName !== fileName)
+    setAttachedFiles(nextFiles)
+    if (nextFiles.length > 0) {
+      setAttachedDocCount(String(nextFiles.length))
+    }
+  }
 
   const [createVoucher, createState] = useCreatePaymentVoucherMutation()
   const [updateVoucher, updateState] = useUpdatePaymentVoucherMutation()
@@ -1352,8 +1514,8 @@ function VoucherFormModal({
       recipientBankName: recipientBankName.trim() || undefined,
       recipientBankAccount: recipientBankAccount.trim() || undefined,
       reason: reason.trim(),
-      attachedDocCount: Math.max(0, Number.parseInt(attachedDocCount || '0', 10) || 0),
-      attachedDocRefs: attachedDocRefs.trim() || undefined,
+      attachedDocCount: Math.max(attachedFiles.length, Number.parseInt(attachedDocCount || '0', 10) || 0),
+      attachedDocRefs: serializeAttachedDocRefs(attachedDocText, attachedFiles) || undefined,
     }
 
     try {
@@ -1421,6 +1583,13 @@ function VoucherFormModal({
           <Notice tone="info" title="Liên kết hoàn tiền khách hàng">
             Phiếu chi gắn với giao dịch hoàn tiền <strong>{prefill.attachedDocRefs}</strong>. Số tiền phải khớp chính xác{' '}
             <strong>{formatVnd(Number(amount))}</strong> để tự động giải khóa yêu cầu đổi/hủy đơn khi xác nhận thực chi.
+          </Notice>
+        )}
+
+        {prefill.sourceGrnCode && (
+          <Notice tone="info" title={`Liên kết phiếu nhập kho ${prefill.sourceGrnCode}`}>
+            Hệ thống đã tự động điền nhà cung cấp, số tiền <strong>{formatVnd(Number(amount))}</strong> và nội dung thanh toán từ phiếu nhập kho{' '}
+            <strong>{prefill.sourceGrnCode}</strong> ({prefill.sourcePoCode}). Bạn có thể tải tệp phiếu nhập hàng / hóa đơn NCC ở mục chứng từ gốc bên dưới làm bằng chứng.
           </Notice>
         )}
 
@@ -1604,27 +1773,98 @@ function VoucherFormModal({
           />
         </ManagementFormField>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <ManagementFormField id="vf-docCount" label="Số chứng từ gốc kèm theo">
-            <input
-              id="vf-docCount"
-              type="number"
-              min="0"
-              value={attachedDocCount}
-              onChange={(e) => setAttachedDocCount(e.target.value)}
-              className={managementFieldClass}
-            />
-          </ManagementFormField>
-          <div className="sm:col-span-2">
-            <ManagementFormField id="vf-docRefs" label="Số hiệu chứng từ gốc">
+        <div className="space-y-3 rounded-card border border-aqs-border bg-aqs-surface-subtle/50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold text-aqs-ink">Tệp chứng từ gốc đính kèm (Phiếu nhập hàng, Hóa đơn NCC, Biên bản...)</p>
+              <p className="text-[11px] text-aqs-ink-faint">Hỗ trợ PDF, JPG, PNG, WEBP — có thể tải lên nhiều tệp làm bằng chứng đối chiếu.</p>
+            </div>
+            <div>
               <input
-                id="vf-docRefs"
-                value={attachedDocRefs}
-                onChange={(e) => setAttachedDocRefs(e.target.value)}
+                ref={fileInputRef}
+                id="vf-docFiles"
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
+                multiple
+                className="hidden"
+                onChange={(e) => void handleDocumentFilesChange(e)}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={uploadDocState.isLoading || saving}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {uploadDocState.isLoading ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Đang tải tệp...
+                  </>
+                ) : (
+                  <>
+                    <Upload className="h-3.5 w-3.5" />
+                    Tải tệp chứng từ lên
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+
+          {attachedFiles.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {attachedFiles.map((file) => (
+                <div
+                  key={file.fileName}
+                  className="inline-flex items-center gap-1.5 rounded-chip border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-800"
+                >
+                  <Paperclip className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                  <span className="max-w-[220px] truncate" title={file.originalFileName}>
+                    {file.originalFileName}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenAttachedFile(file.fileName)}
+                    className="rounded p-0.5 text-sky-700 hover:bg-sky-100"
+                    title="Xem tệp chứng từ"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveAttachedFile(file.fileName)}
+                    className="rounded p-0.5 text-rose-600 hover:bg-rose-100"
+                    title="Gỡ tệp"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <ManagementFormField id="vf-docCount" label="Số chứng từ gốc kèm theo">
+              <input
+                id="vf-docCount"
+                type="number"
+                min="0"
+                value={attachedDocCount}
+                onChange={(e) => setAttachedDocCount(e.target.value)}
                 className={managementFieldClass}
-                placeholder="VD: HĐ số 000124, Biên bản giao nhận..."
               />
             </ManagementFormField>
+            <div className="sm:col-span-2">
+              <ManagementFormField id="vf-docRefs" label="Ghi chú / Mã chứng từ gốc (tùy chọn)">
+                <input
+                  id="vf-docRefs"
+                  value={attachedDocText}
+                  onChange={(e) => setAttachedDocText(e.target.value)}
+                  className={managementFieldClass}
+                  placeholder="VD: GRN26120815519733 · HĐ NCC: HD-08122026..."
+                />
+              </ManagementFormField>
+            </div>
           </div>
         </div>
 
@@ -1708,6 +1948,20 @@ function VoucherDetailModal({
   const [rejectVoucher, rejectState] = useRejectPaymentVoucherMutation()
   const [confirmPaid, confirmState] = useConfirmPaymentVoucherPaidMutation()
   const [voidVoucher, voidState] = useVoidPaymentVoucherMutation()
+  const [fetchDetailDocBlob] = useLazyFetchAccountingDocumentBlobQuery()
+
+  async function handleOpenDetailDocFile(fileName: string) {
+    try {
+      const blob = await fetchDetailDocBlob(fileName).unwrap()
+      const url = URL.createObjectURL(blob)
+      window.open(url, '_blank', 'noopener,noreferrer')
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (err) {
+      toast.error(`Không thể mở tệp chứng từ: ${normalizeApiError(err).message}`, {
+        className: OPERATIONAL_TOAST_CLASS,
+      })
+    }
+  }
 
   const [actionMode, setActionMode] = useState<'reject' | 'paid' | 'void' | null>(null)
   const [reasonInput, setReasonInput] = useState('')
@@ -1880,10 +2134,38 @@ function VoucherDetailModal({
               {v.bankReferenceNo && (
                 <DetailCell label="Mã tham chiếu ngân hàng" value={v.bankReferenceNo} />
               )}
-              <DetailCell
-                label="Chứng từ gốc kèm theo"
-                value={`${v.attachedDocCount ?? 0} chứng từ${v.attachedDocRefs ? ` (${v.attachedDocRefs})` : ''}`}
-              />
+              {(() => {
+                const parsedDocs = parseAttachedDocRefs(v.attachedDocRefs)
+                return (
+                  <div className="sm:col-span-2">
+                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-aqs-ink-faint">
+                      Chứng từ gốc kèm theo
+                    </dt>
+                    <dd className="mt-1 space-y-1.5 text-sm font-medium text-aqs-ink">
+                      <div>
+                        {v.attachedDocCount ?? 0} chứng từ
+                        {parsedDocs.textRefs ? ` (${parsedDocs.textRefs})` : ''}
+                      </div>
+                      {parsedDocs.files.length > 0 && (
+                        <div className="flex flex-wrap gap-2 pt-0.5">
+                          {parsedDocs.files.map((file) => (
+                            <button
+                              key={file.fileName}
+                              type="button"
+                              onClick={() => void handleOpenDetailDocFile(file.fileName)}
+                              className="inline-flex items-center gap-1.5 rounded-chip border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800 hover:bg-sky-100"
+                            >
+                              <Paperclip className="h-3.5 w-3.5 text-sky-600" />
+                              <span className="max-w-[240px] truncate">{file.originalFileName}</span>
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </dd>
+                  </div>
+                )
+              })()}
               <DetailCell label="Lý do chi" value={v.reason} wide />
             </dl>
 
