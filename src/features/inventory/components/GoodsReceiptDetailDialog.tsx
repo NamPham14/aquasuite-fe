@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  Banknote,
   Building2,
   CheckCircle2,
   ExternalLink,
@@ -9,7 +10,9 @@ import {
   Loader2,
   Warehouse,
 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import { useAuth } from '../../iam/hooks/useAuth'
 import { ManagementDialog } from '../../../shared/ui/ManagementDialog'
 import { Button } from '../../../shared/ui/Button'
 import { formatVnd } from '../../../shared/lib/money'
@@ -49,6 +52,11 @@ export function GoodsReceiptDetailDialog({
   goodsReceiptId,
   onClose,
 }: GoodsReceiptDetailDialogProps) {
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const canCreatePaymentVoucher = (user?.roles ?? []).some((r) =>
+    ['SHOP_OWNER', 'ROLE_SHOP_OWNER', 'ACCOUNTANT', 'ROLE_ACCOUNTANT'].includes(r.toUpperCase()),
+  )
   const { data: receipt, isLoading, isError, error, refetch } = useGetGoodsReceiptQuery(
     goodsReceiptId,
     { skip: !goodsReceiptId },
@@ -331,6 +339,34 @@ export function GoodsReceiptDetailDialog({
               >
                 Đóng
               </Button>
+              {canCreatePaymentVoucher && receipt.status === 'CONFIRMED' && receipt.totalAmount > 0 && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  icon={<Banknote className="h-4 w-4 text-sky-600" />}
+                  disabled={isExportingPdf}
+                  onClick={() => {
+                    onClose()
+                    navigate('/app/payment-vouchers', {
+                      state: {
+                        grnPrefill: {
+                          goodsReceiptId: receipt.goodsReceiptId,
+                          receiptCode: receipt.receiptCode,
+                          receiptDate: receipt.receiptDate,
+                          supplierInvoiceNo: receipt.supplierInvoiceNo || '',
+                          totalAmount: receipt.totalAmount,
+                          poCode: receipt.poCode || '',
+                          supplierId: receipt.supplierId || '',
+                          supplierName: receipt.supplierName || '',
+                          supplierPhone: receipt.supplierPhone || '',
+                        },
+                      },
+                    })
+                  }}
+                >
+                  Lập phiếu chi NCC
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="primary"

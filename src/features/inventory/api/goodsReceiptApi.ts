@@ -63,6 +63,16 @@ export const goodsReceiptApi = baseApi.injectEndpoints({
           response.ok ? URL.createObjectURL(await response.blob()) : response.json(),
       }),
     }),
+
+    /** Tải Blob PDF Phiếu nhập kho để tự động đính kèm làm chứng từ gốc phiếu chi. */
+    fetchGoodsReceiptPdfBlob: builder.query<Blob, string>({
+      query: (goodsReceiptId) => ({
+        url: `/inventory/goods-receipts/${goodsReceiptId}/pdf`,
+        method: 'GET',
+        cache: 'no-store',
+        responseHandler: (response) => response.blob(),
+      }),
+    }),
   }),
   overrideExisting: false,
 })
@@ -71,8 +81,10 @@ export const {
   useGetReceivablePurchaseOrderQuery,
   useCreateGoodsReceiptMutation,
   useGetGoodsReceiptQuery,
+  useLazyGetGoodsReceiptQuery,
   useGetGoodsReceiptsByPurchaseOrderQuery,
   useDownloadGoodsReceiptPdfMutation,
+  useLazyFetchGoodsReceiptPdfBlobQuery,
 } = goodsReceiptApi
 
 export function triggerBlobDownload(blobUrl: string, filename: string) {

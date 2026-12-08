@@ -82,6 +82,10 @@ import {
   useLazyFetchAccountingDocumentBlobQuery,
   useUploadAccountingDocumentMutation,
 } from '../../features/finance/api/accountingDocumentApi.ts'
+import {
+  useLazyFetchGoodsReceiptPdfBlobQuery,
+  useLazyGetGoodsReceiptQuery,
+} from '../../features/inventory/api/goodsReceiptApi.ts'
 
 type ActiveTab = 'vouchers' | 'refunds' | 'ledger'
 
@@ -203,6 +207,7 @@ interface VoucherFormPrefill {
   customerId?: string
   orderId?: string
   linkedRefundTransactionId?: string
+  sourceGoodsReceiptId?: string
   sourceGrnCode?: string
   sourcePoCode?: string
   cashAccountId?: string
@@ -294,6 +299,7 @@ export function PaymentVouchersPage() {
       voucherCategory: 'SUPPLIER_PAYMENT',
       payeeType: 'SUPPLIER',
       supplierId: pendingGrnPrefill.supplierId,
+      sourceGoodsReceiptId: pendingGrnPrefill.goodsReceiptId,
       sourceGrnCode: pendingGrnPrefill.receiptCode,
       sourcePoCode: pendingGrnPrefill.poCode,
       cashAccountId: preferredAcc?.cashAccountId ?? '',
@@ -1365,12 +1371,100 @@ function VoucherFormModal({
   const [attachedDocText, setAttachedDocText] = useState(initialParsedDocs.textRefs)
   const [attachedFiles, setAttachedFiles] = useState<AttachedDocFile[]>(initialParsedDocs.files)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const autoAttachedGrnRef = useRef(false)
+  const [autoAttachingGrnPdf, setAutoAttachingGrnPdf] = useState(false)
   const [uploadDocument, uploadDocState] = useUploadAccountingDocumentMutation()
   const [fetchDocBlob] = useLazyFetchAccountingDocumentBlobQuery()
+  const [fetchGoodsReceipt] = useLazyGetGoodsReceiptQuery()
+  const [fetchGoodsReceiptPdfBlob] = useLazyFetchGoodsReceiptPdfBlobQuery()
   const [submitImmediately, setSubmitImmediately] = useState(true)
   const [approveAndPayNow, setApproveAndPayNow] = useState(false)
   const [instantBankRef, setInstantBankRef] = useState('')
   const [issues, setIssues] = useState<ValidationIssue[]>([])
+
+  // Tự động lấy chi tiết GRN (địa chỉ/MST NCC, kho, số lượng) và tự đính kèm file PDF phiếu nhập kho làm chứng từ gốc
+  useEffect(() => {
+    const grnId = prefill.sourceGoodsReceiptId
+    if (!grnId || prefill.mode !== 'create' || autoAttachedGrnRef.current) return
+    autoAttachedGrnRef.current = true
+    let cancelled = false
+
+    async function enrichAndAttachGrn() {
+      setAutoAttachingGrnPdf(true)
+      try {
+        const [detailRes, pdfRes] = await Promise.allSettled([
+          fetchGoodsReceipt(grnId!).unwrap(),
+          fetchGoodsReceiptPdfBlob(grnId!).unwrap(),
+        ])
+
+        if (cancelled) return
+
+        if (detailRes.status === 'fulfilled' && detailRes.value) {
+          const grn = detailRes.value
+          if (grn.supplierName) {
+            setRecipientName(grn.supplierName)
+          }
+          const addressParts = [
+            grn.supplierAddress?.trim(),
+            grn.supplierTaxCode?.trim() ? `MST: ${grn.supplierTaxCode.trim()}` : '',
+            grn.supplierPhone?.trim() ? `SĐT: ${grn.supplierPhone.trim()}` : '',
+          ].filter(Boolean)
+          if (addressParts.length > 0) {
+            setRecipientAddress(addressParts.join(' · '))
+          }
+
+          const qtySummary =
+            grn.itemCount && grn.totalQuantity
+              ? `, ${grn.itemCount} mặt hàng / SL: ${grn.totalQuantity}`
+              : ''
+          const whPart = grn.warehouseCode ? `, Kho ${grn.warehouseCode}` : ''
+          const invPart = grn.supplierInvoiceNo ? `, HĐ NCC: ${grn.supplierInvoiceNo}` : ''
+          const poCode = grn.poCode || prefill.sourcePoCode || ''
+          setReason(
+            `Thanh toán tiền nhập hàng theo phiếu nhập kho ${grn.receiptCode}` +
+              `${poCode ? ` (Đơn mua ${poCode}${whPart}${qtySummary}${invPart})` : ''}`,
+          )
+        }
+
+        if (pdfRes.status === 'fulfilled' && pdfRes.value && pdfRes.value.size > 0) {
+          const pdfName = `PhieuNhapKho_${prefill.sourceGrnCode || grnId}.pdf`
+          const pdfFile = new File([pdfRes.value], pdfName, { type: 'application/pdf' })
+          const uploaded = await uploadDocument(pdfFile).unwrap()
+          if (cancelled) return
+          const newDoc: AttachedDocFile = {
+            fileName: uploaded.fileName,
+            originalFileName: uploaded.originalFileName || pdfName,
+          }
+          setAttachedFiles((prev) => {
+            if (prev.some((f) => f.fileName === newDoc.fileName)) return prev
+            const next = [...prev, newDoc]
+            setAttachedDocCount((cur) => String(Math.max(next.length, Number.parseInt(cur || '0', 10) || 0)))
+            return next
+          })
+          toast.success(`Đã tự động đính kèm file PDF ${pdfName} vào chứng từ gốc.`, {
+            className: OPERATIONAL_TOAST_CLASS,
+          })
+        }
+      } catch {
+        // Không chặn thao tác lập phiếu chi nếu tải PDF tự động thất bại; người dùng vẫn tải thủ công được.
+      } finally {
+        if (!cancelled) setAutoAttachingGrnPdf(false)
+      }
+    }
+
+    void enrichAndAttachGrn()
+    return () => {
+      cancelled = true
+    }
+  }, [
+    prefill.sourceGoodsReceiptId,
+    prefill.sourceGrnCode,
+    prefill.sourcePoCode,
+    prefill.mode,
+    fetchGoodsReceipt,
+    fetchGoodsReceiptPdfBlob,
+    uploadDocument,
+  ])
 
   async function handleDocumentFilesChange(e: ChangeEvent<HTMLInputElement>) {
     const selectedFiles = Array.from(e.target.files ?? [])
@@ -1810,6 +1904,13 @@ function VoucherFormModal({
               </Button>
             </div>
           </div>
+
+          {autoAttachingGrnPdf && (
+            <div className="flex items-center gap-2 rounded-control border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-medium text-sky-800">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-600" />
+              Đang tự động lấy thông tin NCC và đính kèm file PDF phiếu nhập kho {prefill.sourceGrnCode}...
+            </div>
+          )}
 
           {attachedFiles.length > 0 && (
             <div className="flex flex-wrap gap-2">
