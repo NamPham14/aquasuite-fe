@@ -2,7 +2,13 @@ import { Edit3, ShoppingBag } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { ManagementTableSkeleton } from '../../../shared/ui/ManagementTable'
 import { CodeChip } from '../../../shared/ui/Badge'
-import type { OrderStatus, PaymentStatus, SalesOrderSummaryResponse } from '../types/salesOrder.types'
+import {
+  getOrderStatusLabel,
+  isOrderInStorePickup,
+  type OrderStatus,
+  type PaymentStatus,
+  type SalesOrderSummaryResponse,
+} from '../types/salesOrder.types'
 
 const ORDER_STATUS_CONFIG: Record<
   OrderStatus,
@@ -131,11 +137,16 @@ export function OrderTable({ orders, isLoading = false }: OrderTableProps) {
         <tbody className="divide-y divide-aqs-divider">
             {orders.map((order) => {
               const isProject = order.orderType === 'PROJECT'
-              const orderStatusConfig = ORDER_STATUS_CONFIG[order.orderStatus] ?? {
+              const isInStorePickup = isOrderInStorePickup(order)
+              const baseOrderStatusConfig = ORDER_STATUS_CONFIG[order.orderStatus] ?? {
                 label: order.orderStatus,
                 className: 'bg-slate-50 text-slate-700',
                 border: 'border-slate-200',
                 dotColor: 'bg-slate-400',
+              }
+              const orderStatusConfig = {
+                ...baseOrderStatusConfig,
+                label: getOrderStatusLabel(order.orderStatus, isInStorePickup),
               }
               const paymentStatusConfig = PAYMENT_STATUS_CONFIG[order.paymentStatus] ?? {
                 label: order.paymentStatus,
@@ -200,6 +211,11 @@ export function OrderTable({ orders, isLoading = false }: OrderTableProps) {
                           }`}
                         >
                           {(CHANNEL_LABEL[order.orderChannel] ?? { label: order.orderChannel }).label}
+                        </span>
+                      )}
+                      {isInStorePickup && (
+                        <span className="shrink-0 inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200">
+                          Nhận tại quầy
                         </span>
                       )}
                     </div>

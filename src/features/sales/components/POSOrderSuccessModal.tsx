@@ -11,7 +11,10 @@ import {
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import type { SalesOrderDetailResponse } from '../types/salesOrder.types'
+import {
+  isOrderInStorePickup,
+  type SalesOrderDetailResponse,
+} from '../types/salesOrder.types'
 
 interface POSOrderSuccessModalProps {
   order: SalesOrderDetailResponse | null
@@ -130,8 +133,15 @@ export function POSOrderSuccessModal({
             </div>
 
             <div className="flex justify-between items-center">
-              <span className="text-slate-500">Kênh bán & Hình thức:</span>
+              <span className="text-slate-500">Kênh bán:</span>
               <span className="text-slate-700 font-medium">Bán lẻ tại quầy</span>
+            </div>
+
+            <div className="flex justify-between items-center">
+              <span className="text-slate-500">Phương thức nhận hàng:</span>
+              <span className="text-slate-800 font-semibold">
+                {isOrderInStorePickup(order) ? 'Nhận trực tiếp tại quầy' : 'Giao hàng tận nơi'}
+              </span>
             </div>
 
             <div className="flex justify-between items-center">

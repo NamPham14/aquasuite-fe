@@ -115,8 +115,8 @@ export function OrderFilterBar({
             >
               <option value="">Tất cả trạng thái</option>
               <option value="PENDING_CONFIRMATION">Chờ xác nhận</option>
-              <option value="PROCESSING">Chờ giao hàng</option>
-              <option value="COMPLETED">Đã nhận hàng</option>
+              <option value="PROCESSING">Chờ giao / Nhận tại quầy</option>
+              <option value="COMPLETED">Đã nhận hàng / Hoàn tất</option>
               <option value="CANCELLED">Đã hủy</option>
             </select>
           </div>

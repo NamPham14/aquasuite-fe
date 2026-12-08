@@ -4,6 +4,10 @@ import { configureStore } from '@reduxjs/toolkit'
 import { baseApi } from '../src/shared/api/baseApi.ts'
 import { salesOrderApi } from '../src/features/sales/api/salesOrderApi.ts'
 import {
+  getOrderStatusLabel,
+  isOrderInStorePickup,
+} from '../src/features/sales/types/salesOrder.types.ts'
+import {
   createSalesOrderSchema,
   createOrderItemSchema,
   createComboItemSchema,
@@ -348,5 +352,50 @@ test('salesOrderApi completeSalesOrder sends PATCH /sales/orders/:id/complete', 
   assert.match(requests[0].url, /\/sales\/orders\/order-123\/complete$/)
   assert.equal(requests[0].method, 'PATCH')
   assert.equal(result.orderStatus, 'COMPLETED')
+})
+
+test('isOrderInStorePickup and getOrderStatusLabel separate IN_STORE_PICKUP labels from SCHEDULED_DELIVERY', () => {
+  assert.equal(
+    isOrderInStorePickup({
+      fulfillmentMethod: 'IN_STORE_PICKUP',
+      orderChannel: 'COUNTER',
+      orderType: 'RETAIL',
+      deliveryAddress: null,
+    }),
+    true,
+  )
+  assert.equal(
+    isOrderInStorePickup({
+      fulfillmentMethod: 'SCHEDULED_DELIVERY',
+      orderChannel: 'COUNTER',
+      orderType: 'RETAIL',
+      deliveryAddress: '123 Lê Lợi',
+    }),
+    false,
+  )
+  // Legacy fallback when fulfillmentMethod is missing
+  assert.equal(
+    isOrderInStorePickup({
+      fulfillmentMethod: null,
+      orderChannel: 'COUNTER',
+      orderType: 'RETAIL',
+      deliveryAddress: '  ',
+    }),
+    true,
+  )
+  assert.equal(
+    isOrderInStorePickup({
+      fulfillmentMethod: null,
+      orderChannel: 'ONLINE',
+      orderType: 'RETAIL',
+      deliveryAddress: null,
+    }),
+    false,
+  )
+
+  assert.equal(getOrderStatusLabel('PROCESSING', true), 'Chờ nhận tại quầy')
+  assert.equal(getOrderStatusLabel('COMPLETED', true), 'Đã nhận tại quầy')
+  assert.equal(getOrderStatusLabel('PROCESSING', false), 'Chờ giao hàng')
+  assert.equal(getOrderStatusLabel('COMPLETED', false), 'Đã nhận hàng')
 })
 
