@@ -12,6 +12,7 @@ import { ManagementTable, type ManagementTableColumn } from '../../../shared/ui/
 import { Button } from '../../../shared/ui/Button'
 import { CodeChip, Notice, StatusBadge, type StatusTone } from '../../../shared/ui/Badge'
 import { useGetStockMovementsQuery } from '../api/inventoryApi'
+import { GoodsReceiptDetailDialog } from './GoodsReceiptDetailDialog'
 import {
   useGetReadableStockMovementsQuery,
   useGetVariantPurchaseOrdersQuery,
@@ -125,6 +126,7 @@ export function InventoryDetailDialog({
   const [activeTab, setActiveTab] = useState<InventoryDetailTab>(initialTab)
   const [movementGroup, setMovementGroup] = useState<MovementGroupFilter>('ALL')
   const [includeCompletedPo, setIncludeCompletedPo] = useState(false)
+  const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(null)
 
   const {
     data: poDetail,
@@ -227,6 +229,30 @@ export function InventoryDetailDialog({
       key: 'reference',
       header: 'Chứng từ',
       cell: (m) => {
+        if (m.goodsReceiptId && canReceiveStock) {
+          return (
+            <div className="flex flex-col items-start gap-1">
+              <button
+                type="button"
+                onClick={() => setSelectedReceiptId(m.goodsReceiptId!)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-chip border border-aqs-accent-border bg-aqs-accent-soft px-2 py-0.5 text-xs font-bold text-aqs-accent-hover hover:bg-aqs-surface-active"
+                title="Xem chi tiết phiếu nhập kho"
+              >
+                {m.documentCode}
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </button>
+              {m.poCode && m.purchaseOrderId && (
+                <button
+                  type="button"
+                  onClick={() => handleNavigatePo(m.purchaseOrderId!)}
+                  className="cursor-pointer text-[11px] font-semibold text-aqs-ink-muted hover:text-aqs-accent-hover hover:underline"
+                >
+                  Đơn: {m.poCode}
+                </button>
+              )}
+            </div>
+          )
+        }
         if (m.purchaseOrderId) {
           return (
             <div className="flex flex-col items-start gap-1">
@@ -449,6 +475,7 @@ export function InventoryDetailDialog({
                     skuLabel={item.sku ?? item.productName ?? 'SKU'}
                     canReceiveStock={canReceiveStock}
                     onNavigatePo={handleNavigatePo}
+                    onViewReceipt={canReceiveStock ? (id) => setSelectedReceiptId(id) : undefined}
                     onReceiveNow={
                       onOpenReceivePo
                         ? () => {
@@ -473,6 +500,12 @@ export function InventoryDetailDialog({
           </Button>
         </div>
       </div>
+      {selectedReceiptId && (
+        <GoodsReceiptDetailDialog
+          goodsReceiptId={selectedReceiptId}
+          onClose={() => setSelectedReceiptId(null)}
+        />
+      )}
     </ManagementDialog>
   )
 }
@@ -482,12 +515,14 @@ function PurchaseOrderProgressCard({
   skuLabel,
   canReceiveStock,
   onNavigatePo,
+  onViewReceipt,
   onReceiveNow,
 }: {
   po: PurchaseOrderTrackingItem
   skuLabel: string
   canReceiveStock: boolean
   onNavigatePo: (purchaseOrderId: string) => void
+  onViewReceipt?: (goodsReceiptId: string) => void
   onReceiveNow?: () => void
 }) {
   const isReceivable =
@@ -567,9 +602,17 @@ function PurchaseOrderProgressCard({
             <button
               key={gr.goodsReceiptId}
               type="button"
-              onClick={() => onNavigatePo(po.purchaseOrderId)}
+              onClick={() =>
+                onViewReceipt ? onViewReceipt(gr.goodsReceiptId) : onNavigatePo(po.purchaseOrderId)
+              }
               className="inline-flex cursor-pointer items-center gap-1 rounded-chip border border-aqs-border bg-aqs-surface-subtle px-2 py-0.5 font-semibold tabular-nums text-aqs-ink hover:border-aqs-accent-border hover:text-aqs-accent-hover"
-              title={gr.confirmedByName ? `Người xác nhận: ${gr.confirmedByName}` : undefined}
+              title={
+                onViewReceipt
+                  ? `Xem chi tiết phiếu ${gr.receiptCode}${gr.confirmedByName ? ` · Người xác nhận: ${gr.confirmedByName}` : ''}`
+                  : gr.confirmedByName
+                    ? `Người xác nhận: ${gr.confirmedByName}`
+                    : undefined
+              }
             >
               {gr.receiptCode} (+{gr.receivedQty} {po.unit ?? ''} · {formatShortDate(gr.receiptDate)})
             </button>

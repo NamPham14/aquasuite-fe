@@ -1,6 +1,7 @@
 export * from './types/goodsReceipt.types'
 export * from './api/goodsReceiptApi'
 export * from './components/GoodsReceiptDialog'
+export * from './components/GoodsReceiptDetailDialog'
 
 // UC-31 — Tra cứu & Quản lý Tồn kho
 export * from './types/inventory.types'

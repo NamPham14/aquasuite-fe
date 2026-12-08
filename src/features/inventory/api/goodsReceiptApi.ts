@@ -53,6 +53,16 @@ export const goodsReceiptApi = baseApi.injectEndpoints({
       transformResponse: (res: any) => res?.data ?? res,
       providesTags: (_res, _err, poId) => [{ type: 'GoodsReceipt', id: `PO-${poId}` }],
     }),
+
+    /** Xuất file PDF Phiếu nhập kho (trả về blob URL để tải xuống). */
+    downloadGoodsReceiptPdf: builder.mutation<string, string>({
+      query: (goodsReceiptId) => ({
+        url: `/inventory/goods-receipts/${goodsReceiptId}/pdf`,
+        cache: 'no-store',
+        responseHandler: async (response) =>
+          response.ok ? URL.createObjectURL(await response.blob()) : response.json(),
+      }),
+    }),
   }),
   overrideExisting: false,
 })
@@ -62,4 +72,15 @@ export const {
   useCreateGoodsReceiptMutation,
   useGetGoodsReceiptQuery,
   useGetGoodsReceiptsByPurchaseOrderQuery,
+  useDownloadGoodsReceiptPdfMutation,
 } = goodsReceiptApi
+
+export function triggerBlobDownload(blobUrl: string, filename: string) {
+  const anchor = document.createElement('a')
+  anchor.href = blobUrl
+  anchor.download = filename
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+}

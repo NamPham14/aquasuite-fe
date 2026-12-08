@@ -49,7 +49,10 @@ export interface GoodsReceiptItemResponse {
   goodsReceiptItemId: string
   purchaseOrderItemId: string
   variantId?: string
+  sku?: string | null
+  productName?: string | null
   unit: string
+  orderedQty?: number | null
   quantity: number
   unitCost: number
   lineTotal: number
@@ -60,15 +63,27 @@ export interface GoodsReceiptResponse {
   goodsReceiptId: string
   receiptCode: string
   purchaseOrderId: string
+  poCode?: string | null
+  warehouseCode?: string | null
+  supplierId?: string | null
+  supplierCode?: string | null
+  supplierName?: string | null
+  supplierPhone?: string | null
+  supplierAddress?: string | null
+  supplierTaxCode?: string | null
   status: string
   receiptDate: string
-  supplierInvoiceNo?: string
-  invoiceImageUrl?: string
+  supplierInvoiceNo?: string | null
+  invoiceImageUrl?: string | null
   totalAmount: number
-  note?: string
+  totalQuantity?: number | null
+  itemCount?: number | null
+  note?: string | null
   createdBy: string
-  confirmedBy?: string
-  confirmedAt?: string
+  createdByName?: string | null
+  confirmedBy?: string | null
+  confirmedByName?: string | null
+  confirmedAt?: string | null
   createdAt: string
   items?: GoodsReceiptItemResponse[]
 }
