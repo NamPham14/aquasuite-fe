@@ -1,4 +1,4 @@
-import { ArrowDownToLine, CheckCircle2, Clock } from 'lucide-react'
+import { ArrowDownToLine, CheckCircle2, Clock, Eye, FileDown, Loader2 } from 'lucide-react'
 import type {
   PurchaseOrderItemResponse,
   PurchaseOrderReceiptItemResponse,
@@ -7,9 +7,20 @@ import type {
 interface ReceiptProgressTableProps {
   items: PurchaseOrderItemResponse[]
   receipts?: PurchaseOrderReceiptItemResponse[]
+  canViewReceipt?: boolean
+  onViewReceipt?: (goodsReceiptId: string) => void
+  onExportReceiptPdf?: (goodsReceiptId: string, receiptCode: string) => void
+  exportingReceiptId?: string | null
 }
 
-export function ReceiptProgressTable({ items, receipts = [] }: ReceiptProgressTableProps) {
+export function ReceiptProgressTable({
+  items,
+  receipts = [],
+  canViewReceipt = false,
+  onViewReceipt,
+  onExportReceiptPdf,
+  exportingReceiptId = null,
+}: ReceiptProgressTableProps) {
   const formatNumber = (val: number) => {
     return new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(val)
   }
@@ -124,34 +135,81 @@ export function ReceiptProgressTable({ items, receipts = [] }: ReceiptProgressTa
                   <th className="px-4 py-3 text-center">Trạng thái</th>
                   <th className="px-4 py-3 text-right">Tổng giá trị</th>
                   <th className="px-4 py-3">Thời điểm xác nhận</th>
+                  {canViewReceipt && <th className="px-4 py-3 text-right">Thao tác</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {receipts.map((rc) => (
-                  <tr key={rc.goodsReceiptId} className="hover:bg-slate-50/50 transition-colors">
-                    <td className="px-4 py-3 font-mono font-semibold text-sky-600">
-                      {rc.receiptCode}
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">
-                      {rc.receiptDate}
-                    </td>
-                    <td className="px-4 py-3 text-slate-600">
-                      {rc.supplierInvoiceNo || '—'}
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        {rc.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right font-medium text-slate-900">
-                      {formatCurrency(rc.totalAmount)}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-500 font-mono">
-                      {rc.confirmedAt ? new Date(rc.confirmedAt).toLocaleString('vi-VN') : '—'}
-                    </td>
-                  </tr>
-                ))}
+                {receipts.map((rc) => {
+                  const isExporting = exportingReceiptId === rc.goodsReceiptId
+                  return (
+                    <tr key={rc.goodsReceiptId} className="hover:bg-slate-50/50 transition-colors">
+                      <td className="px-4 py-3 font-mono font-semibold text-sky-600">
+                        {canViewReceipt && onViewReceipt ? (
+                          <button
+                            type="button"
+                            onClick={() => onViewReceipt(rc.goodsReceiptId)}
+                            className="cursor-pointer text-left hover:text-sky-800 hover:underline"
+                            title="Xem chi tiết phiếu nhập kho"
+                          >
+                            {rc.receiptCode}
+                          </button>
+                        ) : (
+                          rc.receiptCode
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {rc.receiptDate}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {rc.supplierInvoiceNo || '—'}
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {rc.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right font-medium text-slate-900">
+                        {formatCurrency(rc.totalAmount)}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-500 font-mono">
+                        {rc.confirmedAt ? new Date(rc.confirmedAt).toLocaleString('vi-VN') : '—'}
+                      </td>
+                      {canViewReceipt && (
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {onViewReceipt && (
+                              <button
+                                type="button"
+                                onClick={() => onViewReceipt(rc.goodsReceiptId)}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 transition-colors"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                Xem chi tiết
+                              </button>
+                            )}
+                            {onExportReceiptPdf && (
+                              <button
+                                type="button"
+                                disabled={isExporting}
+                                onClick={() => onExportReceiptPdf(rc.goodsReceiptId, rc.receiptCode)}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                title="Xuất PDF phiếu nhập kho"
+                              >
+                                {isExporting ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <FileDown className="w-3.5 h-3.5" />
+                                )}
+                                Xuất PDF
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

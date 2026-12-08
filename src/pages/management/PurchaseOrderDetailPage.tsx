@@ -27,6 +27,12 @@ import {
   type POActionType,
 } from '../../features/purchasing/components/PurchaseOrderActionDialog'
 import { GoodsReceiptDialog } from '../../features/inventory/components/GoodsReceiptDialog'
+import { GoodsReceiptDetailDialog } from '../../features/inventory/components/GoodsReceiptDetailDialog'
+import {
+  triggerBlobDownload,
+  useDownloadGoodsReceiptPdfMutation,
+} from '../../features/inventory/api/goodsReceiptApi'
+import { normalizeApiError } from '../../shared/api/apiError'
 import { useAuth } from '../../features/iam/hooks/useAuth'
 
 export function PurchaseOrderDetailPage() {
@@ -46,6 +52,22 @@ export function PurchaseOrderDetailPage() {
 
   // Goods receipt dialog (SCRUM-27)
   const [isReceiptDialogOpen, setIsReceiptDialogOpen] = useState(false)
+  const [selectedReceiptId, setSelectedReceiptId] = useState<string | null>(null)
+  const [exportingReceiptId, setExportingReceiptId] = useState<string | null>(null)
+  const [downloadGoodsReceiptPdf] = useDownloadGoodsReceiptPdfMutation()
+
+  const handleExportGoodsReceiptPdf = async (goodsReceiptId: string, receiptCode: string) => {
+    setExportingReceiptId(goodsReceiptId)
+    try {
+      const url = await downloadGoodsReceiptPdf(goodsReceiptId).unwrap()
+      triggerBlobDownload(url, `phieu-nhap-kho-${receiptCode}.pdf`)
+      toast.success(`Đã tải xuống PDF phiếu nhập kho ${receiptCode}`)
+    } catch (err) {
+      toast.error(normalizeApiError(err).message || 'Không thể xuất PDF phiếu nhập kho')
+    } finally {
+      setExportingReceiptId(null)
+    }
+  }
 
   const formatCurrency = (val?: number | null) => {
     if (val === undefined || val === null) return '—'
@@ -415,6 +437,12 @@ export function PurchaseOrderDetailPage() {
         <ReceiptProgressTable
           items={po.items || []}
           receipts={po.receipts || []}
+          canViewReceipt={canReceiveStock}
+          onViewReceipt={(goodsReceiptId) => setSelectedReceiptId(goodsReceiptId)}
+          onExportReceiptPdf={(goodsReceiptId, receiptCode) =>
+            void handleExportGoodsReceiptPdf(goodsReceiptId, receiptCode)
+          }
+          exportingReceiptId={exportingReceiptId}
         />
       )}
 
@@ -439,6 +467,14 @@ export function PurchaseOrderDetailPage() {
           poCode={po.poCode}
           onClose={() => setIsReceiptDialogOpen(false)}
           onSuccess={() => refetch()}
+        />
+      )}
+
+      {/* Modal xem chi tiết & xuất PDF Phiếu nhập kho */}
+      {selectedReceiptId && (
+        <GoodsReceiptDetailDialog
+          goodsReceiptId={selectedReceiptId}
+          onClose={() => setSelectedReceiptId(null)}
         />
       )}
     </div>
