@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ExternalLink, Plus, RotateCcw, Truck, Warehouse } from 'lucide-react'
+import { ExternalLink, MessageSquarePlus, RotateCcw, Truck, Warehouse } from 'lucide-react'
 import {
   ManagementFilterCard,
   ManagementPageHeader,
@@ -32,6 +32,7 @@ import {
   type InventoryDetailTab,
 } from '../../features/inventory/components/InventoryDetailDialog'
 import { GoodsReceiptDialog } from '../../features/inventory/components/GoodsReceiptDialog'
+import { BulkRfqModal } from '../../features/purchasing/components/BulkRfqModal'
 import type { InventoryListItem, InventoryStockStatus } from '../../features/inventory/types/inventory.types'
 
 type QuickKpiMode = 'ALL' | 'NEED_ORDER' | 'INCOMING' | 'RESERVED'
@@ -118,6 +119,9 @@ export function InventoryPage() {
     tab: InventoryDetailTab
   } | null>(null)
   const [thresholdItem, setThresholdItem] = useState<InventoryListItem | null>(null)
+  const [bulkRfqState, setBulkRfqState] = useState<{ open: boolean; variantId?: string }>({
+    open: false,
+  })
   const [receivingPo, setReceivingPo] = useState<{
     purchaseOrderId: string
     poCode: string
@@ -244,6 +248,16 @@ export function InventoryPage() {
             {r.status !== 'IN_STOCK' && s?.restockActionHint === 'NEED_ORDER' && (
               <span className="text-[11px] font-semibold text-aqs-danger">Cần đặt hàng</span>
             )}
+            {s?.rfqState === 'WAITING_QUOTE' && (
+              <span className="inline-flex items-center rounded-chip border border-aqs-warning-border bg-aqs-warning-soft px-1.5 py-0.5 text-[10.5px] font-semibold text-aqs-warning">
+                Đang chờ báo giá
+              </span>
+            )}
+            {s?.rfqState === 'QUOTED' && (
+              <span className="inline-flex items-center rounded-chip border border-aqs-accent-border bg-aqs-accent-soft px-1.5 py-0.5 text-[10.5px] font-semibold text-aqs-accent-hover">
+                Đã có báo giá
+              </span>
+            )}
           </div>
         )
       },
@@ -265,14 +279,23 @@ export function InventoryPage() {
               >
                 Theo dõi PO
               </Button>
-            ) : s?.restockActionHint === 'NEED_ORDER' ? (
+            ) : canReceiveStock && s?.restockActionHint === 'NEED_ORDER' ? (
               <Button
                 variant="secondary"
                 size="sm"
-                icon={<Plus />}
-                onClick={() => navigate('/app/purchase-orders/new')}
+                icon={<MessageSquarePlus />}
+                onClick={() => setBulkRfqState({ open: true, variantId: r.variantId })}
               >
-                Đặt mua
+                Đặt HĐ / RFQ
+              </Button>
+            ) : !canReceiveStock && s?.restockActionHint === 'NEED_ORDER' ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<MessageSquarePlus />}
+                onClick={() => setBulkRfqState({ open: true, variantId: r.variantId })}
+              >
+                Xin báo giá
               </Button>
             ) : null}
             <ManagementActionButton
@@ -304,13 +327,24 @@ export function InventoryPage() {
         breadcrumb="Tồn kho"
         icon={<Warehouse className="h-5 w-5" aria-hidden="true" />}
         actions={
-          <Button
-            variant="secondary"
-            icon={<Truck />}
-            onClick={() => navigate('/app/purchase-orders')}
-          >
-            Đơn mua hàng (PO)
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="primary"
+              icon={<MessageSquarePlus />}
+              onClick={() => setBulkRfqState({ open: true })}
+            >
+              {canReceiveStock ? 'Chọn hàng loạt đặt HĐ / RFQ' : 'Chọn hàng loạt xin báo giá (RFQ)'}
+            </Button>
+            {canReceiveStock && (
+              <Button
+                variant="secondary"
+                icon={<Truck />}
+                onClick={() => navigate('/app/purchase-orders')}
+              >
+                Đơn mua hàng (PO)
+              </Button>
+            )}
+          </div>
         }
       />
 
@@ -494,6 +528,14 @@ export function InventoryPage() {
             refetchKpi()
             if (variantIds.length > 0) refetchSummaries()
           }}
+        />
+      )}
+
+      {bulkRfqState.open && (
+        <BulkRfqModal
+          isOpen={bulkRfqState.open}
+          initialVariantId={bulkRfqState.variantId}
+          onClose={() => setBulkRfqState({ open: false })}
         />
       )}
     </ManagementPageShell>

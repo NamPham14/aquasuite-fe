@@ -7,6 +7,8 @@ import {
   RotateCcw,
   Truck,
   Building2,
+  FileCheck2,
+  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
@@ -16,6 +18,8 @@ import {
   useCancelPurchaseOrderMutation,
   useClosePurchaseOrderMutation,
 } from '../../features/purchasing/api/purchaseOrderApi'
+import { useListApplicableContractsQuery } from '../../features/purchasing/api/supplierContractApi'
+import { CreatePoFromContractModal } from '../../features/purchasing/components/CreatePoFromContractModal'
 import { usePurchaseOrderFilters } from '../../features/purchasing/hooks/usePurchaseOrderFilters'
 import { PurchaseOrderTable } from '../../features/purchasing/components/PurchaseOrderTable'
 import {
@@ -49,6 +53,7 @@ export function PurchaseOrdersPage() {
 
   const { data, isLoading, isFetching } = useGetPurchaseOrdersQuery(queryParams)
   const { data: suppliers = [] } = useGetActiveSuppliersQuery()
+  const { data: applicableContracts = [] } = useListApplicableContractsQuery()
 
   const [confirmPo] = useConfirmPurchaseOrderMutation()
   const [cancelPo] = useCancelPurchaseOrderMutation()
@@ -58,6 +63,8 @@ export function PurchaseOrdersPage() {
   const [dialogAction, setDialogAction] = useState<POActionType | null>(null)
   const [selectedPo, setSelectedPo] = useState<PurchaseOrderListItemResponse | null>(null)
   const [isSubmittingAction, setIsSubmittingAction] = useState(false)
+  const [isContractPickerOpen, setIsContractPickerOpen] = useState(false)
+  const [activeContractId, setActiveContractId] = useState<string | null>(null)
 
   const handleOpenConfirm = (po: PurchaseOrderListItemResponse) => {
     setSelectedPo(po)
@@ -146,13 +153,23 @@ export function PurchaseOrdersPage() {
         description="Lập đơn mua nháp gửi báo giá, thương lượng đơn giá và theo dõi tiến độ nhập kho."
         icon={<Truck className="h-5 w-5" />}
         actions={
-          <Link
-            to="/app/purchase-orders/new"
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-control bg-aqs-accent px-4 text-sm font-semibold text-white transition-colors hover:bg-aqs-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqs-accent"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Tạo đơn mua hàng
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsContractPickerOpen(true)}
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-control bg-aqs-accent px-4 text-sm font-semibold text-white transition-colors hover:bg-aqs-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqs-accent"
+            >
+              <FileCheck2 className="h-4 w-4" aria-hidden="true" />
+              Đặt PO theo hợp đồng
+            </button>
+            <Link
+              to="/app/purchase-orders/new"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-control border border-aqs-border bg-white px-4 text-sm font-semibold text-aqs-ink transition-colors hover:bg-aqs-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-aqs-accent"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Tạo PO thủ công (Ngoài HĐ)
+            </Link>
+          </div>
         }
       />
 
@@ -307,6 +324,77 @@ export function PurchaseOrdersPage() {
         }}
         onConfirm={handleExecuteAction}
       />
+
+      {isContractPickerOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <div className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-4">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Chọn Hợp đồng nguyên tắc để tạo PO</h3>
+                <p className="text-xs text-slate-500">
+                  Chỉ các hợp đồng đã được kích hoạt (ACTIVE) và còn trong kỳ hạn hiệu lực mới hiển thị tại đây.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsContractPickerOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto p-4">
+              {applicableContracts.length === 0 ? (
+                <div className="py-8 text-center text-sm text-slate-500">
+                  <p>Hiện chưa có hợp đồng nguyên tắc nào đang hiệu lực.</p>
+                  <Link
+                    to="/app/supplier-contracts"
+                    onClick={() => setIsContractPickerOpen(false)}
+                    className="mt-2 inline-block text-xs font-semibold text-sky-600 hover:underline"
+                  >
+                    Đi tới Hợp đồng NCC để tạo hoặc kích hoạt hợp đồng →
+                  </Link>
+                </div>
+              ) : (
+                applicableContracts.map((c) => (
+                  <div
+                    key={c.supplierContractId}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-sky-700">{c.contractCode}</span>
+                        <span className="text-sm font-semibold text-slate-900">{c.supplierName || '—'}</span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Hiệu lực: {c.effectiveFrom} → {c.effectiveTo} · {c.items.length} SKU
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsContractPickerOpen(false)
+                        setActiveContractId(c.supplierContractId)
+                      }}
+                      className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-700"
+                    >
+                      Chọn hợp đồng này
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeContractId && (
+        <CreatePoFromContractModal
+          isOpen
+          supplierContractId={activeContractId}
+          onClose={() => setActiveContractId(null)}
+        />
+      )}
     </ManagementPageShell>
   )
 }

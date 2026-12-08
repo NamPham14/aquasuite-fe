@@ -278,13 +278,25 @@ export function PurchaseOrderTable({
             return (
               <tr key={po.purchaseOrderId} className="hover:bg-slate-50/70 transition-colors">
                 <td className="px-4 py-3 font-mono font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/app/purchase-orders/${po.purchaseOrderId}`)}
-                    className="text-sky-600 hover:text-sky-800 hover:underline cursor-pointer text-left"
-                  >
-                    {po.poCode}
-                  </button>
+                  <div className="flex flex-col items-start gap-1">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/app/purchase-orders/${po.purchaseOrderId}`)}
+                      className="text-sky-600 hover:text-sky-800 hover:underline cursor-pointer text-left"
+                    >
+                      {po.poCode}
+                    </button>
+                    {po.supplierContractId && (
+                      <span className="inline-flex items-center rounded bg-teal-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-teal-700 border border-teal-200">
+                        Theo hợp đồng
+                      </span>
+                    )}
+                    {!po.supplierContractId && po.supplierQuotationId && (
+                      <span className="inline-flex items-center rounded bg-indigo-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-indigo-700 border border-indigo-200">
+                        Theo báo giá
+                      </span>
+                    )}
+                  </div>
                 </td>
                 <td className="px-4 py-3">
                   <div className="font-medium text-slate-800 line-clamp-1">

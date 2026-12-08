@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../features/iam/hooks/useAuth.ts'
 import { OwnerDashboard } from '../../features/dashboard'
+import { ContractAlertsWidget } from '../../features/purchasing/components/ContractAlertsWidget.tsx'
 import {
   ManagementPageHeader,
   ManagementPageShell,
@@ -58,7 +59,7 @@ const QUICK_ACTIONS = [
     description: 'Kiểm tra hàng khả dụng và cảnh báo SKU sắp hết hàng.',
     to: '/app/inventory',
     icon: Warehouse,
-    roles: ['SHOP_OWNER', 'ACCOUNTANT'],
+    roles: ['SHOP_OWNER', 'ACCOUNTANT', 'SALES_STAFF'],
   },
   {
     title: 'Yêu cầu bảo hành',
@@ -102,6 +103,7 @@ export function DashboardPage() {
       {isShopOwner ? (
         <OwnerDashboard />
       ) : (
+      <>
       <section aria-label="Lối tắt nghiệp vụ nhanh" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {visibleQuickActions.map((action) => {
           const Icon = action.icon
@@ -132,6 +134,12 @@ export function DashboardPage() {
           )
         })}
       </section>
+      {roles.includes('ACCOUNTANT') && (
+        <div className="mt-4">
+          <ContractAlertsWidget />
+        </div>
+      )}
+      </>
       )}
     </ManagementPageShell>
   )

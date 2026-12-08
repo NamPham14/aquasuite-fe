@@ -37,6 +37,7 @@ import {
   type DateRange,
 } from '../lib/dashboardFormat.ts'
 import type { DashboardOverview, DashboardPendingWork } from '../types/dashboard.types.ts'
+import { ContractAlertsWidget } from '../../purchasing/components/ContractAlertsWidget.tsx'
 import { TrendChart } from './TrendChart.tsx'
 
 const PRESETS: { id: DashboardRangePreset; label: string }[] = [
@@ -177,6 +178,7 @@ function DashboardContent({ data }: { data: DashboardOverview }) {
         <OverdueCustomersPanel data={data} />
         <LowStockPanel data={data} />
       </div>
+      <ContractAlertsWidget />
     </>
   )
 }

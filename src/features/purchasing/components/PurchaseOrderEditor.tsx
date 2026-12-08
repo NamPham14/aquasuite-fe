@@ -16,14 +16,23 @@ import {
   useGetActiveSuppliersQuery,
   useLazyGetLowStockSuggestionsQuery,
 } from '../api/purchaseOrderApi'
+import {
+  useGetSupplierContractDetailQuery,
+  useListApplicableContractsQuery,
+} from '../api/supplierContractApi'
 import type {
   PurchaseOrderResponse,
   CreatePurchaseOrderRequest,
   UpdatePurchaseOrderRequest,
   SupplierItemOptionResponse,
+  PoPriceSource,
 } from '../types/purchaseOrder.types'
+import { formatContractPaymentSummary } from '../types/supplierContract.types'
+import { findContractsMatchingVariants } from '../lib/contractFlowRole'
+import { CreatePoFromContractModal } from './CreatePoFromContractModal'
 import { ProductSelectDrawer } from './ProductSelectDrawer'
 import { buildAutoFillRows } from '../lib/poAutoFill'
+import { formatUnitCostVnd } from '../lib/quotationPricePreview'
 
 export interface EditorItemRow {
   variantId: string
@@ -33,6 +42,8 @@ export interface EditorItemRow {
   quantity: number | string
   unitCost?: number | string | null
   lastSupplyPrice?: number | null
+  priceSource?: PoPriceSource | null
+  initialUnitCost?: number | null
 }
 
 interface PurchaseOrderEditorProps {
@@ -51,6 +62,7 @@ export function PurchaseOrderEditor({
   onSubmitEdit,
 }: PurchaseOrderEditorProps) {
   const navigate = useNavigate()
+  const isContractPo = Boolean(initialData?.supplierContractId)
 
   // Header State - Using real system warehouse WH_MAIN
   const [supplierId, setSupplierId] = useState(initialData?.supplierId ?? '')
@@ -69,6 +81,8 @@ export function PurchaseOrderEditor({
       quantity: it.quantity,
       unitCost: it.unitCost,
       lastSupplyPrice: it.lastSupplyPrice,
+      priceSource: it.priceSource ?? null,
+      initialUnitCost: it.unitCost ?? null,
     }))
   })
 
@@ -78,6 +92,20 @@ export function PurchaseOrderEditor({
   // Queries (Real APIs)
   const { data: suppliers = [], isLoading: isLoadingSuppliers } = useGetActiveSuppliersQuery()
   const [triggerLowStock, { isFetching: isAutofilling }] = useLazyGetLowStockSuggestionsQuery()
+  const { data: contractDetail } = useGetSupplierContractDetailQuery(
+    initialData?.supplierContractId ?? '',
+    { skip: !initialData?.supplierContractId },
+  )
+  const { data: applicableContracts = [] } = useListApplicableContractsQuery(
+    { supplierId },
+    { skip: mode !== 'create' || !supplierId },
+  )
+  const [contractModalId, setContractModalId] = useState<string | null>(null)
+
+  const contractAllowedVariantIds = useMemo(
+    () => (isContractPo && contractDetail ? contractDetail.items.map((i) => i.variantId) : undefined),
+    [isContractPo, contractDetail],
+  )
 
   const selectedSupplier = useMemo(
     () => suppliers.find((s) => s.supplierId === supplierId),
@@ -85,6 +113,11 @@ export function PurchaseOrderEditor({
   )
 
   const selectedVariantIds = useMemo(() => items.map((i) => i.variantId), [items])
+
+  const matchingCreateContracts = useMemo(
+    () => (mode === 'create' ? findContractsMatchingVariants(applicableContracts, selectedVariantIds) : []),
+    [mode, applicableContracts, selectedVariantIds],
+  )
 
   // Calculation for Edit Mode
   const lineTotals = useMemo(() => {
@@ -112,6 +145,12 @@ export function PurchaseOrderEditor({
 
   // Handlers
   const handleAddItemFromDrawer = (item: SupplierItemOptionResponse) => {
+    const contractItem = isContractPo
+      ? contractDetail?.items.find((ci) => ci.variantId === item.variantId)
+      : undefined
+    const resolvedCost = contractItem
+      ? contractItem.convertedPreVatUnitCost
+      : item.lastSupplyPrice ?? null
     setItems((prev) => [
       ...prev,
       {
@@ -120,8 +159,10 @@ export function PurchaseOrderEditor({
         productName: item.productName,
         unit: item.unit,
         quantity: 1,
-        unitCost: item.lastSupplyPrice ?? null,
+        unitCost: resolvedCost,
         lastSupplyPrice: item.lastSupplyPrice,
+        priceSource: contractItem ? 'CONTRACT' : null,
+        initialUnitCost: resolvedCost,
       },
     ])
     toast.success(`Đã thêm "${item.productName}" vào đơn mua`)
@@ -246,6 +287,7 @@ export function PurchaseOrderEditor({
   }
 
   return (
+    <>
     <form onSubmit={validateAndSubmit} noValidate className="space-y-6">
       {/* Header card */}
       <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
@@ -362,6 +404,51 @@ export function PurchaseOrderEditor({
             className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 bg-white placeholder:text-slate-400"
           />
         </div>
+
+        {matchingCreateContracts.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs text-teal-900">
+            <div>
+              <span className="font-bold">Gợi ý Hợp đồng nguyên tắc: </span>
+              NCC đang có hợp đồng hiệu lực (
+              <span className="font-mono font-semibold">
+                {matchingCreateContracts.map((c) => c.contractCode).join(', ')}
+              </span>
+              ) áp dụng cho SKU bạn vừa chọn.
+            </div>
+            <button
+              type="button"
+              onClick={() => setContractModalId(matchingCreateContracts[0].supplierContractId)}
+              className="shrink-0 rounded-lg border border-teal-300 bg-white px-3 py-1.5 font-semibold text-teal-800 hover:bg-teal-100"
+            >
+              Chuyển sang Đặt theo hợp đồng
+            </button>
+          </div>
+        )}
+
+        {isContractPo && (
+          <div className="mt-4 rounded-lg border border-teal-200 bg-teal-50/70 px-4 py-3 text-xs text-teal-900">
+            <span className="font-bold">PO theo hợp đồng nguyên tắc {initialData?.supplierContractCode}: </span>
+            Đơn giá đã được khóa cố định theo hợp đồng (không thể tự sửa giá). Thanh toán:{' '}
+            <strong>
+              {formatContractPaymentSummary(
+                initialData?.paymentType,
+                initialData?.paymentDays,
+                initialData?.paymentDueDate,
+              )}
+            </strong>
+          </div>
+        )}
+
+        {initialData?.warnings && initialData.warnings.length > 0 && (
+          <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+            <div className="font-bold">Cảnh báo hạn mức hợp đồng (PO vẫn lưu DRAFT nhưng sẽ bị chặn khi Xác nhận):</div>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">
+              {initialData.warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       {/* Items Section */}
@@ -371,10 +458,22 @@ export function PurchaseOrderEditor({
             <h2 className="text-sm font-semibold text-slate-800">
               Danh sách sản phẩm đặt mua ({items.length})
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {mode === 'create'
-                ? 'Giai đoạn 1: Chỉ nhập số lượng, đơn giá sẽ được bổ sung sau khi NCC báo giá'
-                : 'Giai đoạn 2: Nhập đơn giá nhập đã thỏa thuận'}
+            <p className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
+              <span>
+                {mode === 'create'
+                  ? 'Giai đoạn 1: Chỉ nhập số lượng, đơn giá sẽ được bổ sung sau khi NCC báo giá'
+                  : 'Giai đoạn 2: Nhập đơn giá nhập đã thỏa thuận (hỗ trợ tối đa 4 chữ số thập phân)'}
+              </span>
+              {initialData?.supplierContractCode && (
+                <span className="inline-flex items-center rounded bg-teal-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-teal-700 border border-teal-200">
+                  Hợp đồng: {initialData.supplierContractCode}
+                </span>
+              )}
+              {initialData?.supplierQuotationCode && (
+                <span className="inline-flex items-center rounded bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 border border-indigo-200">
+                  Báo giá: {initialData.supplierQuotationCode}
+                </span>
+              )}
             </p>
           </div>
 
@@ -462,18 +561,64 @@ export function PurchaseOrderEditor({
                     {mode === 'edit' && (
                       <>
                         <td className="px-4 py-3 text-right">
-                          <input
-                            type="number"
-                            min="0"
-                            step="any"
-                            value={row.unitCost ?? ''}
-                            onChange={(e) => handleUnitCostChange(idx, e.target.value)}
-                            placeholder="Nhập giá NCC..."
-                            className="w-36 px-2 py-1 text-right text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 font-medium"
-                          />
+                          <div className="flex flex-col items-end gap-1">
+                            <input
+                              type="number"
+                              min="0"
+                              step="0.0001"
+                              value={row.unitCost ?? ''}
+                              onChange={(e) => handleUnitCostChange(idx, e.target.value)}
+                              readOnly={isContractPo}
+                              disabled={isContractPo}
+                              title={isContractPo ? 'Đơn giá khóa theo hợp đồng nguyên tắc' : undefined}
+                              placeholder="Nhập giá NCC..."
+                              className={`w-36 px-2 py-1 text-right text-sm border rounded-lg font-medium tabular-nums ${
+                                isContractPo
+                                  ? 'border-teal-200 bg-slate-50 text-slate-600 cursor-not-allowed'
+                                  : 'border-slate-200 focus:outline-none focus:ring-2 focus:ring-sky-500'
+                              }`}
+                            />
+                            {(() => {
+                              if (isContractPo || row.priceSource === 'CONTRACT') {
+                                return (
+                                  <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-teal-700 border border-teal-200">
+                                    Hợp đồng (đã khóa)
+                                  </span>
+                                )
+                              }
+                              const raw = row.unitCost
+                              const num =
+                                raw === null || raw === undefined || raw === ''
+                                  ? null
+                                  : typeof raw === 'number'
+                                  ? raw
+                                  : parseFloat(String(raw))
+                              const matchesQuote =
+                                row.priceSource === 'QUOTATION' &&
+                                row.initialUnitCost != null &&
+                                num !== null &&
+                                !Number.isNaN(num) &&
+                                Math.abs(num - row.initialUnitCost) <= 1e-9
+                              if (matchesQuote) {
+                                return (
+                                  <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 border border-emerald-200">
+                                    Báo giá
+                                  </span>
+                                )
+                              }
+                              if (num !== null && !Number.isNaN(num)) {
+                                return (
+                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                                    Nhập tay
+                                  </span>
+                                )
+                              }
+                              return null
+                            })()}
+                          </div>
                         </td>
-                        <td className="px-4 py-3 text-right text-xs text-slate-500 font-medium">
-                          {row.lastSupplyPrice ? formatCurrency(row.lastSupplyPrice) : '—'}
+                        <td className="px-4 py-3 text-right text-xs text-slate-500 font-medium tabular-nums">
+                          {row.lastSupplyPrice != null ? formatUnitCostVnd(row.lastSupplyPrice) : '—'}
                         </td>
                         <td className="px-4 py-3 text-right font-semibold text-slate-900">
                           {formatCurrency(lineTotals[idx])}
@@ -519,9 +664,22 @@ export function PurchaseOrderEditor({
         supplierId={supplierId}
         supplierName={selectedSupplier?.supplierName}
         selectedVariantIds={selectedVariantIds}
+        allowedVariantIds={contractAllowedVariantIds}
         onClose={() => setIsDrawerOpen(false)}
         onSelectItem={handleAddItemFromDrawer}
       />
     </form>
+
+    {contractModalId && (
+      <CreatePoFromContractModal
+        isOpen
+        supplierContractId={contractModalId}
+        prefillQtyByVariant={Object.fromEntries(
+          items.map((it) => [it.variantId, Number(it.quantity) || 1]),
+        )}
+        onClose={() => setContractModalId(null)}
+      />
+    )}
+    </>
   )
 }

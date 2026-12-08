@@ -40,6 +40,14 @@ import { PurchaseOrdersPage } from '../pages/management/PurchaseOrdersPage'
 import { PurchaseOrderCreatePage } from '../pages/management/PurchaseOrderCreatePage'
 import { PurchaseOrderEditPage } from '../pages/management/PurchaseOrderEditPage'
 import { PurchaseOrderDetailPage } from '../pages/management/PurchaseOrderDetailPage'
+import { RfqsPage } from '../pages/management/RfqsPage'
+import { RfqDetailPage } from '../pages/management/RfqDetailPage'
+import { SupplierQuotationsPage } from '../pages/management/SupplierQuotationsPage'
+import { SupplierQuotationEditorPage } from '../pages/management/SupplierQuotationEditorPage'
+import { SupplierQuotationDetailPage } from '../pages/management/SupplierQuotationDetailPage'
+import { SupplierContractsPage } from '../pages/management/SupplierContractsPage'
+import { SupplierContractEditorPage } from '../pages/management/SupplierContractEditorPage'
+import { SupplierContractDetailPage } from '../pages/management/SupplierContractDetailPage'
 import { WarrantyRecordsPage } from '../pages/management/WarrantyRecordsPage'
 import { WarrantyRecordDetailPage } from '../pages/management/WarrantyRecordDetailPage'
 import { MyWarrantyTicketsPage } from '../pages/customer/MyWarrantyTicketsPage'
@@ -47,6 +55,7 @@ import { NotFoundPage } from '../pages/NotFoundPage'
 import { DeliveriesPage, MyDeliveriesPage, IssueNotesPage } from '../pages/management/DeliveriesPage'
 import { DeliveryDetailPage } from '../pages/management/DeliveryDetailPage'
 import { ProtectedRoute, PublicOnlyRoute } from '../features/iam'
+import { RoleGuard } from '../features/iam/components/RoleGuard'
 
 export const routeConfig: RouteObject[] = [
   {
@@ -149,6 +158,14 @@ export const routeConfig: RouteObject[] = [
             element: <InventoryPage />,
           },
           {
+            path: 'rfqs',
+            element: <RfqsPage />,
+          },
+          {
+            path: 'rfqs/:id',
+            element: <RfqDetailPage />,
+          },
+          {
             path: 'warranty-tickets',
             element: <WarrantyTicketsPage />,
           },
@@ -169,20 +186,63 @@ export const routeConfig: RouteObject[] = [
             element: <QuotationEditPage />,
           },
           {
-            path: 'purchase-orders',
-            element: <PurchaseOrdersPage />,
-          },
-          {
-            path: 'purchase-orders/new',
-            element: <PurchaseOrderCreatePage />,
-          },
-          {
-            path: 'purchase-orders/:id',
-            element: <PurchaseOrderDetailPage />,
-          },
-          {
-            path: 'purchase-orders/:id/edit',
-            element: <PurchaseOrderEditPage />,
+            element: (
+              <RoleGuard
+                allowedRoles={['SHOP_OWNER', 'ACCOUNTANT']}
+                title="Không có quyền truy cập Đơn mua hàng (PO)"
+                description="Chỉ Chủ cửa hàng và Kế toán mới được xem và xử lý đơn mua hàng (PO) cùng giá nhập."
+              />
+            ),
+            children: [
+              {
+                path: 'purchase-orders',
+                element: <PurchaseOrdersPage />,
+              },
+              {
+                path: 'purchase-orders/new',
+                element: <PurchaseOrderCreatePage />,
+              },
+              {
+                path: 'purchase-orders/:id',
+                element: <PurchaseOrderDetailPage />,
+              },
+              {
+                path: 'purchase-orders/:id/edit',
+                element: <PurchaseOrderEditPage />,
+              },
+              {
+                path: 'supplier-quotations',
+                element: <SupplierQuotationsPage />,
+              },
+              {
+                path: 'supplier-quotations/new',
+                element: <SupplierQuotationEditorPage />,
+              },
+              {
+                path: 'supplier-quotations/:id',
+                element: <SupplierQuotationDetailPage />,
+              },
+              {
+                path: 'supplier-quotations/:id/edit',
+                element: <SupplierQuotationEditorPage />,
+              },
+              {
+                path: 'supplier-contracts',
+                element: <SupplierContractsPage />,
+              },
+              {
+                path: 'supplier-contracts/new',
+                element: <SupplierContractEditorPage />,
+              },
+              {
+                path: 'supplier-contracts/:id',
+                element: <SupplierContractDetailPage />,
+              },
+              {
+                path: 'supplier-contracts/:id/edit',
+                element: <SupplierContractEditorPage />,
+              },
+            ],
           },
           {
             path: 'orders',

@@ -11,6 +11,11 @@ import type {
   LowStockSuggestionResponse,
   SupplierItemOptionResponse,
   SupplierOptionResponse,
+  CreatePoFromQuotationRequest,
+  ApplyQuotationToPoRequest,
+  ApplyQuotationResultResponse,
+  CreatePoFromContractRequest,
+  ApplyContractResultResponse,
 } from '../types/purchaseOrder.types'
 
 export const purchaseOrderApi = baseApi.injectEndpoints({
@@ -90,12 +95,18 @@ export const purchaseOrderApi = baseApi.injectEndpoints({
         method: 'POST',
       }),
       transformResponse: (res: any) => res?.data ?? res,
-      invalidatesTags: (_res, _err, id) => [
+      invalidatesTags: (res, _err, id) => [
         { type: 'PurchaseOrder', id },
         { type: 'PurchaseOrder', id: 'LIST' },
         { type: 'GoodsReceipt', id: `RECEIVABLE-${id}` },
         { type: 'Inventory', id: 'LIST' },
         { type: 'Inventory', id: 'LOW_STOCK' },
+        ...(res?.supplierContractId
+          ? [
+              { type: 'SupplierContract' as const, id: `USAGE-${res.supplierContractId}` },
+              { type: 'SupplierContract' as const, id: res.supplierContractId },
+            ]
+          : []),
       ],
     }),
 
@@ -160,6 +171,61 @@ export const purchaseOrderApi = baseApi.injectEndpoints({
       query: () => '/purchasing/purchase-orders/suppliers',
       transformResponse: (res: any) => res?.data ?? res,
     }),
+
+    createPurchaseOrderFromQuotation: builder.mutation<
+      ApplyQuotationResultResponse,
+      CreatePoFromQuotationRequest
+    >({
+      query: (body) => ({
+        url: '/purchasing/purchase-orders/from-quotation',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (res: any) => res?.data ?? res,
+      invalidatesTags: (_res, _err, body) => [
+        { type: 'PurchaseOrder', id: 'LIST' },
+        { type: 'SupplierQuotation', id: body.supplierQuotationId },
+        { type: 'SupplierQuotation', id: 'LIST' },
+        { type: 'Inventory', id: 'LIST' },
+      ],
+    }),
+
+    applyQuotationToPurchaseOrder: builder.mutation<
+      ApplyQuotationResultResponse,
+      { id: string; body: ApplyQuotationToPoRequest }
+    >({
+      query: ({ id, body }) => ({
+        url: `/purchasing/purchase-orders/${id}/apply-quotation`,
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (res: any) => res?.data ?? res,
+      invalidatesTags: (_res, _err, { id, body }) => [
+        { type: 'PurchaseOrder', id },
+        { type: 'PurchaseOrder', id: 'LIST' },
+        { type: 'SupplierQuotation', id: body.supplierQuotationId },
+        { type: 'SupplierQuotation', id: 'LIST' },
+      ],
+    }),
+
+    createPurchaseOrderFromContract: builder.mutation<
+      ApplyContractResultResponse,
+      CreatePoFromContractRequest
+    >({
+      query: (body) => ({
+        url: '/purchasing/purchase-orders/from-contract',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (res: any) => res?.data ?? res,
+      invalidatesTags: (_res, _err, body) => [
+        { type: 'PurchaseOrder', id: 'LIST' },
+        { type: 'SupplierContract', id: body.supplierContractId },
+        { type: 'SupplierContract', id: `USAGE-${body.supplierContractId}` },
+        { type: 'SupplierContract', id: 'LIST' },
+        { type: 'Inventory', id: 'LIST' },
+      ],
+    }),
   }),
   overrideExisting: false,
 })
@@ -175,4 +241,7 @@ export const {
   useLazyGetLowStockSuggestionsQuery,
   useGetSupplierItemsQuery,
   useGetActiveSuppliersQuery,
+  useCreatePurchaseOrderFromQuotationMutation,
+  useApplyQuotationToPurchaseOrderMutation,
+  useCreatePurchaseOrderFromContractMutation,
 } = purchaseOrderApi

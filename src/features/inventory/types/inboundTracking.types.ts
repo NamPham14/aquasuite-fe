@@ -26,6 +26,9 @@ export interface VariantInboundSummaryResponse {
   hasOverduePo: boolean
   suggestedOrderQty: number
   restockActionHint: RestockActionHint
+  openRfqCount?: number
+  pendingRfqQty?: number
+  rfqState?: 'NONE' | 'WAITING_QUOTE' | 'QUOTED'
 }
 
 export interface VariantGoodsReceiptBrief {

@@ -16,6 +16,9 @@ import {
   useGetReadableStockMovementsQuery,
   useGetVariantPurchaseOrdersQuery,
 } from '../api/inboundTrackingApi'
+import { useListApplicableContractsQuery } from '../../purchasing/api/supplierContractApi'
+import { findContractForVariant } from '../../purchasing/lib/contractFlowRole'
+import { CreatePoFromContractModal } from '../../purchasing/components/CreatePoFromContractModal'
 import type { InventoryListItem, StockMovement } from '../types/inventory.types'
 import type {
   MovementGroupFilter,
@@ -125,6 +128,15 @@ export function InventoryDetailDialog({
   const [activeTab, setActiveTab] = useState<InventoryDetailTab>(initialTab)
   const [movementGroup, setMovementGroup] = useState<MovementGroupFilter>('ALL')
   const [includeCompletedPo, setIncludeCompletedPo] = useState(false)
+  const [contractModalId, setContractModalId] = useState<string | null>(null)
+
+  const { data: applicableContracts = [] } = useListApplicableContractsQuery(undefined, {
+    skip: !canReceiveStock,
+  })
+  const matchingContract = useMemo(
+    () => (canReceiveStock ? findContractForVariant(applicableContracts, item.variantId) : undefined),
+    [canReceiveStock, applicableContracts, item.variantId],
+  )
 
   const {
     data: poDetail,
@@ -225,15 +237,19 @@ export function InventoryDetailDialog({
         if (m.purchaseOrderId) {
           return (
             <div className="flex flex-col items-start gap-1">
-              <button
-                type="button"
-                onClick={() => handleNavigatePo(m.purchaseOrderId!)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-chip border border-aqs-accent-border bg-aqs-accent-soft px-2 py-0.5 text-xs font-bold text-aqs-accent-hover hover:bg-aqs-surface-active"
-                title="Mở chi tiết đơn mua hàng"
-              >
-                {m.documentCode}
-                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-              </button>
+              {canReceiveStock ? (
+                <button
+                  type="button"
+                  onClick={() => handleNavigatePo(m.purchaseOrderId!)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-chip border border-aqs-accent-border bg-aqs-accent-soft px-2 py-0.5 text-xs font-bold text-aqs-accent-hover hover:bg-aqs-surface-active"
+                  title="Mở chi tiết đơn mua hàng"
+                >
+                  {m.documentCode}
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </button>
+              ) : (
+                <CodeChip tone="accent">{m.documentCode}</CodeChip>
+              )}
               {m.poCode && (
                 <button
                   type="button"
@@ -279,6 +295,7 @@ export function InventoryDetailDialog({
   ]
 
   return (
+    <>
     <ManagementDialog
       title={`Chi tiết tồn kho — ${item.sku ?? item.productName ?? 'SKU'}`}
       onClose={onClose}
@@ -417,19 +434,47 @@ export function InventoryDetailDialog({
                   Hiện chưa có đơn mua hàng nào đang chờ nhập cho mã này.
                 </p>
                 <p className="m-0 max-w-md text-xs text-aqs-ink-faint">
-                  Nếu mặt hàng sắp hết, bạn có thể lập đơn mua hàng mới gửi Nhà cung cấp ngay tại đây.
+                  {matchingContract
+                    ? `Mã này nằm trong Hợp đồng nguyên tắc ${matchingContract.contractCode} (${matchingContract.supplierName || 'NCC'}). Bạn có thể gọi hàng trực tiếp theo giá hợp đồng.`
+                    : 'Mã này chưa có Hợp đồng nguyên tắc đang hiệu lực. Hãy tạo RFQ xin báo giá / ký hợp đồng trước, hoặc lập PO thủ công.'}
                 </p>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  icon={<Plus />}
-                  onClick={() => {
-                    onClose()
-                    navigate('/app/purchase-orders/new')
-                  }}
-                >
-                  Tạo đơn mua hàng (PO)
-                </Button>
+                {canReceiveStock && (
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {matchingContract ? (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon={<Plus />}
+                        onClick={() => setContractModalId(matchingContract.supplierContractId)}
+                      >
+                        Đặt theo hợp đồng ({matchingContract.contractCode})
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        icon={<ExternalLink />}
+                        onClick={() => {
+                          onClose()
+                          navigate('/app/rfqs')
+                        }}
+                      >
+                        Xin báo giá (RFQ)
+                      </Button>
+                    )}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<Plus />}
+                      onClick={() => {
+                        onClose()
+                        navigate('/app/purchase-orders/new')
+                      }}
+                    >
+                      Tạo PO thủ công (Ngoài HĐ)
+                    </Button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="space-y-3">
@@ -465,6 +510,21 @@ export function InventoryDetailDialog({
         </div>
       </div>
     </ManagementDialog>
+
+    {contractModalId && (
+      <CreatePoFromContractModal
+        isOpen
+        supplierContractId={contractModalId}
+        prefillQtyByVariant={{ [item.variantId]: 1 }}
+        onClose={() => setContractModalId(null)}
+        onCreated={(poId) => {
+          setContractModalId(null)
+          onClose()
+          navigate(`/app/purchase-orders/${poId}`)
+        }}
+      />
+    )}
+    </>
   )
 }
 
@@ -489,14 +549,18 @@ function PurchaseOrderProgressCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onNavigatePo(po.purchaseOrderId)}
-              className="inline-flex cursor-pointer items-center gap-1 text-[15px] font-bold text-aqs-accent-hover hover:underline"
-            >
-              {po.poCode}
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            {canReceiveStock ? (
+              <button
+                type="button"
+                onClick={() => onNavigatePo(po.purchaseOrderId)}
+                className="inline-flex cursor-pointer items-center gap-1 text-[15px] font-bold text-aqs-accent-hover hover:underline"
+              >
+                {po.poCode}
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : (
+              <span className="text-[15px] font-bold text-aqs-ink">{po.poCode}</span>
+            )}
             <StatusBadge tone={poStatusTone(po.status)}>{po.statusLabel}</StatusBadge>
             {po.overdue && (
               <StatusBadge tone="danger">
@@ -520,9 +584,11 @@ function PurchaseOrderProgressCard({
               Nhập kho đợt tiếp
             </Button>
           )}
-          <Button variant="secondary" size="sm" onClick={() => onNavigatePo(po.purchaseOrderId)}>
-            Mở đơn PO
-          </Button>
+          {canReceiveStock && (
+            <Button variant="secondary" size="sm" onClick={() => onNavigatePo(po.purchaseOrderId)}>
+              Mở đơn PO
+            </Button>
+          )}
         </div>
       </div>
 
@@ -554,17 +620,27 @@ function PurchaseOrderProgressCard({
       {po.receipts.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-aqs-divider pt-2.5 text-xs text-aqs-ink-muted">
           <span>Đã nhận qua phiếu:</span>
-          {po.receipts.map((gr) => (
-            <button
-              key={gr.goodsReceiptId}
-              type="button"
-              onClick={() => onNavigatePo(po.purchaseOrderId)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-chip border border-aqs-border bg-aqs-surface-subtle px-2 py-0.5 font-semibold tabular-nums text-aqs-ink hover:border-aqs-accent-border hover:text-aqs-accent-hover"
-              title={gr.confirmedByName ? `Người xác nhận: ${gr.confirmedByName}` : undefined}
-            >
-              {gr.receiptCode} (+{gr.receivedQty} {po.unit ?? ''} · {formatShortDate(gr.receiptDate)})
-            </button>
-          ))}
+          {po.receipts.map((gr) =>
+            canReceiveStock ? (
+              <button
+                key={gr.goodsReceiptId}
+                type="button"
+                onClick={() => onNavigatePo(po.purchaseOrderId)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-chip border border-aqs-border bg-aqs-surface-subtle px-2 py-0.5 font-semibold tabular-nums text-aqs-ink hover:border-aqs-accent-border hover:text-aqs-accent-hover"
+                title={gr.confirmedByName ? `Người xác nhận: ${gr.confirmedByName}` : undefined}
+              >
+                {gr.receiptCode} (+{gr.receivedQty} {po.unit ?? ''} · {formatShortDate(gr.receiptDate)})
+              </button>
+            ) : (
+              <span
+                key={gr.goodsReceiptId}
+                className="inline-flex items-center gap-1 rounded-chip border border-aqs-border bg-aqs-surface-subtle px-2 py-0.5 font-semibold tabular-nums text-aqs-ink"
+                title={gr.confirmedByName ? `Người xác nhận: ${gr.confirmedByName}` : undefined}
+              >
+                {gr.receiptCode} (+{gr.receivedQty} {po.unit ?? ''} · {formatShortDate(gr.receiptDate)})
+              </span>
+            ),
+          )}
         </div>
       )}
     </div>

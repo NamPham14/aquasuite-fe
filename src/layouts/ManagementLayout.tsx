@@ -32,6 +32,8 @@ import {
   UserCog,
   Store,
   Search,
+  MessageSquarePlus,
+  FileSignature,
 } from 'lucide-react'
 import { useAuth } from '../features/iam/hooks/useAuth'
 import { useProfileSync } from '../features/iam/hooks/useProfileSync'
@@ -76,7 +78,28 @@ const QUICK_EXTRA_ROUTES: readonly CommandPaletteRouteItem[] = [
     group: 'Kho vận & Cung ứng',
     to: '/app/purchase-orders/new',
     keywords: 'mua hang nhap kho po',
+    roles: ['SHOP_OWNER', 'ACCOUNTANT'],
+  },
+  {
+    label: 'Yêu cầu báo giá NCC (RFQ)',
+    group: 'Kho vận & Cung ứng',
+    to: '/app/rfqs',
+    keywords: 'rfq bao gia ncc zalo hoi gia',
     roles: ['SHOP_OWNER', 'ACCOUNTANT', 'SALES_STAFF'],
+  },
+  {
+    label: 'Báo giá Nhà cung cấp',
+    group: 'Kho vận & Cung ứng',
+    to: '/app/supplier-quotations',
+    keywords: 'bao gia nha cung cap sq minio',
+    roles: ['SHOP_OWNER', 'ACCOUNTANT'],
+  },
+  {
+    label: 'Hợp đồng nguyên tắc NCC',
+    group: 'Kho vận & Cung ứng',
+    to: '/app/supplier-contracts',
+    keywords: 'hop dong nguyen tac ncc contract',
+    roles: ['SHOP_OWNER', 'ACCOUNTANT'],
   },
   {
     label: 'Hồ sơ cá nhân',
@@ -187,6 +210,24 @@ const NAV_ITEMS: { group: string; pinned?: boolean; items: NavItem[] }[] = [
         name: 'Tồn kho',
         to: '/app/inventory',
         icon: Warehouse,
+        roles: ['SHOP_OWNER', 'ACCOUNTANT', 'SALES_STAFF'],
+      },
+      {
+        name: 'Yêu cầu báo giá (RFQ)',
+        to: '/app/rfqs',
+        icon: MessageSquarePlus,
+        roles: ['SHOP_OWNER', 'ACCOUNTANT', 'SALES_STAFF'],
+      },
+      {
+        name: 'Báo giá NCC',
+        to: '/app/supplier-quotations',
+        icon: FileSpreadsheet,
+        roles: ['SHOP_OWNER', 'ACCOUNTANT'],
+      },
+      {
+        name: 'Hợp đồng NCC',
+        to: '/app/supplier-contracts',
+        icon: FileSignature,
         roles: ['SHOP_OWNER', 'ACCOUNTANT'],
       },
       {
@@ -211,7 +252,7 @@ const NAV_ITEMS: { group: string; pinned?: boolean; items: NavItem[] }[] = [
         name: 'Đơn mua hàng (PO)',
         to: '/app/purchase-orders',
         icon: ClipboardList,
-        roles: ['SHOP_OWNER', 'ACCOUNTANT', 'SALES_STAFF'],
+        roles: ['SHOP_OWNER', 'ACCOUNTANT'],
       },
     ],
   },

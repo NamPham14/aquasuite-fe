@@ -120,6 +120,7 @@ export function ReceiptProgressTable({ items, receipts = [] }: ReceiptProgressTa
                 <tr>
                   <th className="px-4 py-3">Mã phiếu nhập</th>
                   <th className="px-4 py-3">Ngày nhập</th>
+                  <th className="px-4 py-3">Hạn thanh toán</th>
                   <th className="px-4 py-3">Số hóa đơn NCC</th>
                   <th className="px-4 py-3 text-center">Trạng thái</th>
                   <th className="px-4 py-3 text-right">Tổng giá trị</th>
@@ -134,6 +135,13 @@ export function ReceiptProgressTable({ items, receipts = [] }: ReceiptProgressTa
                     </td>
                     <td className="px-4 py-3 text-slate-700">
                       {rc.receiptDate}
+                    </td>
+                    <td className="px-4 py-3 tabular-nums">
+                      {rc.paymentDueDate ? (
+                        <span className="font-medium text-amber-700">{rc.paymentDueDate}</span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-slate-600">
                       {rc.supplierInvoiceNo || '—'}

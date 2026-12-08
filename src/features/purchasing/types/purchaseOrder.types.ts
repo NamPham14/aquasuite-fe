@@ -42,6 +42,8 @@ export interface ClosePurchaseOrderRequest {
   closeReason: string
 }
 
+export type PoPriceSource = 'MANUAL' | 'QUOTATION' | 'CONTRACT'
+
 export interface PurchaseOrderItemResponse {
   poItemId: string
   variantId: string
@@ -55,6 +57,9 @@ export interface PurchaseOrderItemResponse {
   lineTotal?: number | null
   sortOrder: number
   lastSupplyPrice?: number | null
+  sourceQuotationItemId?: string | null
+  sourceContractItemId?: string | null
+  priceSource?: PoPriceSource | null
 }
 
 export interface PurchaseOrderReceiptItemResponse {
@@ -62,6 +67,7 @@ export interface PurchaseOrderReceiptItemResponse {
   receiptCode: string
   status: string
   receiptDate: string
+  paymentDueDate?: string | null
   supplierInvoiceNo?: string
   totalAmount: number
   confirmedAt?: string
@@ -74,6 +80,13 @@ export interface PurchaseOrderResponse {
   supplierName?: string
   supplierCode?: string
   supplierPhone?: string
+  supplierQuotationId?: string | null
+  supplierQuotationCode?: string | null
+  supplierContractId?: string | null
+  supplierContractCode?: string | null
+  paymentType?: 'ON_DELIVERY' | 'NET_DAYS' | 'SETTLE_BY_DATE' | null
+  paymentDays?: number | null
+  paymentDueDate?: string | null
   warehouseId?: string
   warehouseCode?: string
   status: PurchaseOrderStatus
@@ -99,6 +112,7 @@ export interface PurchaseOrderResponse {
   updatedAt: string
   items: PurchaseOrderItemResponse[]
   receipts: PurchaseOrderReceiptItemResponse[]
+  warnings?: string[] | null
 }
 
 export interface PurchaseOrderListItemResponse {
@@ -109,12 +123,88 @@ export interface PurchaseOrderListItemResponse {
   supplierCode?: string
   warehouseCode?: string
   status: PurchaseOrderStatus
+  supplierQuotationId?: string | null
+  supplierContractId?: string | null
+  paymentType?: 'ON_DELIVERY' | 'NET_DAYS' | 'SETTLE_BY_DATE' | null
   orderDate: string
   expectedDate?: string
   totalAmount: number
   totalItems: number
   createdByName?: string
   createdAt: string
+}
+
+export interface PoQuotationLineRequest {
+  variantId: string
+  quantity: number
+  note?: string
+}
+
+export interface CreatePoFromQuotationRequest {
+  supplierQuotationId: string
+  warehouseCode?: string
+  expectedDate?: string
+  note?: string
+  items?: PoQuotationLineRequest[]
+}
+
+export interface ApplyQuotationToPoRequest {
+  supplierQuotationId: string
+  version: number
+}
+
+export interface AppliedQuotationItemInfo {
+  variantId: string
+  sku: string
+  sourceQuotationItemId: string
+  resolvedUnitCost: number
+  appliedMinQty: number
+}
+
+export interface SkippedQuotationItemInfo {
+  variantId?: string | null
+  sku: string
+  reason: string
+}
+
+export interface ApplyQuotationResultResponse {
+  purchaseOrder: PurchaseOrderResponse
+  appliedItems: AppliedQuotationItemInfo[]
+  skippedItems: SkippedQuotationItemInfo[]
+}
+
+export interface PoContractLineRequest {
+  variantId: string
+  quantity: number
+  note?: string
+}
+
+export interface CreatePoFromContractRequest {
+  supplierContractId: string
+  warehouseCode?: string
+  expectedDate?: string
+  note?: string
+  items: PoContractLineRequest[]
+}
+
+export interface AppliedContractItemInfo {
+  variantId: string
+  sku: string
+  sourceContractItemId: string
+  resolvedUnitCost: number
+}
+
+export interface SkippedContractItemInfo {
+  variantId?: string | null
+  sku: string
+  reason: string
+}
+
+export interface ApplyContractResultResponse {
+  purchaseOrder: PurchaseOrderResponse
+  appliedItems: AppliedContractItemInfo[]
+  skippedItems: SkippedContractItemInfo[]
+  warnings: string[]
 }
 
 export interface PurchaseOrderFilterParams extends PageParams {

@@ -9,6 +9,7 @@ interface ProductSelectDrawerProps {
   supplierId: string
   supplierName?: string
   selectedVariantIds: string[]
+  allowedVariantIds?: string[]
   onClose: () => void
   onSelectItem: (item: SupplierItemOptionResponse) => void
 }
@@ -18,11 +19,13 @@ export function ProductSelectDrawer({
   supplierId,
   supplierName,
   selectedVariantIds,
+  allowedVariantIds,
   onClose,
   onSelectItem,
 }: ProductSelectDrawerProps) {
   const [showAll, setShowAll] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
+  const isRestrictedToContract = Boolean(allowedVariantIds && allowedVariantIds.length > 0)
 
   // Khóa cuộn trang nền khi mở drawer
   useEffect(() => {
@@ -37,20 +40,25 @@ export function ProductSelectDrawer({
   }, [isOpen])
 
   const { data: items = [], isLoading, error } = useGetSupplierItemsQuery(
-    { supplierId, all: showAll },
+    { supplierId, all: isRestrictedToContract ? true : showAll },
     { skip: !isOpen || !supplierId }
   )
 
   const filteredItems = useMemo(() => {
-    if (!searchTerm.trim()) return items
+    let base = items
+    if (allowedVariantIds && allowedVariantIds.length > 0) {
+      const allowedSet = new Set(allowedVariantIds)
+      base = base.filter((it) => allowedSet.has(it.variantId))
+    }
+    if (!searchTerm.trim()) return base
     const lower = searchTerm.toLowerCase().trim()
-    return items.filter(
+    return base.filter(
       (it) =>
         it.sku.toLowerCase().includes(lower) ||
         it.productName.toLowerCase().includes(lower) ||
         it.unit.toLowerCase().includes(lower)
     )
-  }, [items, searchTerm])
+  }, [items, searchTerm, allowedVariantIds])
 
   if (!isOpen) return null
 
@@ -97,15 +105,21 @@ export function ProductSelectDrawer({
           </div>
 
           <div className="flex items-center justify-between">
-            <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={showAll}
-                onChange={(e) => setShowAll(e.target.checked)}
-                className="w-4 h-4 rounded text-sky-600 border-slate-300 focus:ring-sky-500 cursor-pointer"
-              />
-              <span>Hiển thị toàn bộ sản phẩm trong kho (không chỉ riêng NCC này)</span>
-            </label>
+            {isRestrictedToContract ? (
+              <span className="text-xs font-medium text-teal-700">
+                Chỉ hiển thị các SKU nằm trong hợp đồng nguyên tắc
+              </span>
+            ) : (
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={showAll}
+                  onChange={(e) => setShowAll(e.target.checked)}
+                  className="w-4 h-4 rounded text-sky-600 border-slate-300 focus:ring-sky-500 cursor-pointer"
+                />
+                <span>Hiển thị toàn bộ sản phẩm trong kho (không chỉ riêng NCC này)</span>
+              </label>
+            )}
             <span className="text-xs text-slate-500">
               {filteredItems.length} sản phẩm
             </span>
