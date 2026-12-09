@@ -25,9 +25,10 @@ export const quotationSchema = z
       .optional()
       .or(z.literal('')),
     validUntil: z.string().optional().or(z.literal('')),
-    vatRate: z.number().refine((val) => [0, 5, 8, 10].includes(val), {
-      message: 'Thuế GTGT (VAT) chỉ được là 0%, 5%, 8% hoặc 10%.',
-    }),
+    vatRate: z
+      .number()
+      .min(0, 'Thuế GTGT (VAT) tối thiểu là 0%.')
+      .max(100, 'Thuế GTGT (VAT) tối đa là 100%.'),
     shippingFee: z.number().min(0, 'Phí vận chuyển phải lớn hơn hoặc bằng 0.'),
     note: z.string().trim().max(2000, 'Ghi chú tối đa 2000 ký tự.').optional().or(z.literal('')),
     depositPercent: z.number().min(0).max(100).optional(),

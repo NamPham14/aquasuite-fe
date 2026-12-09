@@ -44,6 +44,7 @@ import {
   type QuotationActionType,
   type QuotationResponse,
 } from '../../features/sales'
+import { useGetRevisionHistoryQuery } from '../../features/sales/api/quotationApi'
 import { useAuth } from '../../features/iam/hooks/useAuth'
 import { useCheckCreditMutation } from '../../features/finance/api/customerDebtApi'
 import type { CreditCheckResult } from '../../features/finance/types/customerDebt.types'
@@ -61,6 +62,13 @@ export function QuotationDetailPage() {
   const { data: quotationRaw, isLoading, isError, error, refetch } = useGetQuotationQuery(id as string, {
     skip: !id,
   })
+  const quotationCode = ((quotationRaw as any)?.data || quotationRaw)?.quotationCode as string | undefined
+  const { data: revisionHistoryRaw } = useGetRevisionHistoryQuery(quotationCode ?? '', {
+    skip: !quotationCode,
+  })
+  const revisionHistory = Array.isArray(revisionHistoryRaw)
+    ? revisionHistoryRaw
+    : (revisionHistoryRaw as any)?.data ?? []
 
   // Mutations
   const [deleteQuotation, { isLoading: isDeleting }] = useDeleteQuotationMutation()
@@ -256,7 +264,10 @@ export function QuotationDetailPage() {
   }
 
   const grandTotal = quotation.summary?.grandTotal ?? 0
-  const canEdit = quotation.status === 'DRAFT' || quotation.status === 'REJECTED'
+  const hasAcceptedRevision = revisionHistory.some((rev: { status?: string }) => rev.status === 'ACCEPTED')
+  const isLockedRevision =
+    quotation.status === 'SUPERSEDED' || (hasAcceptedRevision && quotation.status !== 'ACCEPTED')
+  const canEdit = !isLockedRevision && (quotation.status === 'DRAFT' || quotation.status === 'REJECTED')
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto py-2 px-2 sm:px-4">
@@ -335,7 +346,7 @@ export function QuotationDetailPage() {
           )}
 
           {/* Phê duyệt (Admin only) - Chỉ hiện khi đơn thực sự cần duyệt (> 10% chiết khấu) hoặc đang PENDING_APPROVAL */}
-          {(quotation.status === 'PENDING_APPROVAL' || (canEdit && quotation.approval?.requiresApproval === true)) && isAdmin && (
+          {!isLockedRevision && (quotation.status === 'PENDING_APPROVAL' || (canEdit && quotation.approval?.requiresApproval === true)) && isAdmin && (
             <button
               type="button"
               onClick={() => setActionDialog('approve')}
@@ -347,7 +358,7 @@ export function QuotationDetailPage() {
           )}
 
           {/* Từ chối (Admin only) */}
-          {quotation.status === 'PENDING_APPROVAL' && isAdmin && (
+          {!isLockedRevision && quotation.status === 'PENDING_APPROVAL' && isAdmin && (
             <button
               type="button"
               onClick={() => setActionDialog('reject')}
@@ -359,7 +370,7 @@ export function QuotationDetailPage() {
           )}
 
           {/* Phát hành gửi khách: Chỉ cho phép gửi khi đã DUYỆT (APPROVED), hoặc khi DRAFT mà chiết khấu <= 10% */}
-          {(quotation.status === 'APPROVED' || (canEdit && quotation.approval?.requiresApproval === false)) && (
+          {!isLockedRevision && (quotation.status === 'APPROVED' || (canEdit && quotation.approval?.requiresApproval === false)) && (
             <button
               type="button"
               onClick={() => setActionDialog('send')}
@@ -370,8 +381,8 @@ export function QuotationDetailPage() {
             </button>
           )}
 
-          {/* Tạo phiên bản đàm phán (Revision) */}
-          {(quotation.status === 'SENT' || quotation.status === 'APPROVED' || quotation.status === 'LOST') && (
+          {/* Tạo phiên bản đàm phán (Revision): bắt buộc bản hiện tại đã Mất dự án (LOST) và mã báo giá chưa chốt đơn */}
+          {!isLockedRevision && quotation.status === 'LOST' && (
             <button
               type="button"
               onClick={() => setActionDialog('create_revision')}
@@ -383,7 +394,7 @@ export function QuotationDetailPage() {
           )}
 
           {/* Chốt đơn */}
-          {(quotation.status === 'SENT' || quotation.status === 'APPROVED') && (
+          {!isLockedRevision && (quotation.status === 'SENT' || quotation.status === 'APPROVED') && (
             <button
               type="button"
               onClick={() => setActionDialog('mark_accepted')}
@@ -395,7 +406,7 @@ export function QuotationDetailPage() {
           )}
 
           {/* Mất đơn */}
-          {(quotation.status === 'SENT' || quotation.status === 'APPROVED') && (
+          {!isLockedRevision && (quotation.status === 'SENT' || quotation.status === 'APPROVED') && (
             <button
               type="button"
               onClick={() => setActionDialog('mark_lost')}
@@ -420,7 +431,7 @@ export function QuotationDetailPage() {
           )}
 
           {/* Nút Chuyển thành Đơn hàng (Convert Quotation to Project Order) */}
-          {!quotation.orderId && (quotation.status === 'ACCEPTED' || quotation.status === 'APPROVED') && (
+          {!isLockedRevision && !quotation.orderId && (quotation.status === 'ACCEPTED' || quotation.status === 'APPROVED') && (
             <button
               type="button"
               onClick={handleOpenConvertModal}
@@ -433,7 +444,7 @@ export function QuotationDetailPage() {
           )}
 
           {/* Xóa nháp Rev 1 */}
-          {quotation.status === 'DRAFT' && quotation.revisionNo === 1 && (
+          {!isLockedRevision && quotation.status === 'DRAFT' && quotation.revisionNo === 1 && (
             <button
               type="button"
               onClick={() => setActionDialog('delete')}

@@ -164,6 +164,7 @@ export const quotationApi = baseApi.injectEndpoints({
       }),
       transformResponse: (res: any) => res?.data ?? res,
       invalidatesTags: (_res, _err, { id }) => [
+        'Quotation',
         { type: 'Quotation', id },
         { type: 'Quotation', id: 'LIST' },
         { type: 'Quotation', id: 'ME_LIST' },
@@ -229,6 +230,7 @@ export const quotationApi = baseApi.injectEndpoints({
       }),
       transformResponse: (res: any) => res?.data ?? res,
       invalidatesTags: (_res, _err, { id }) => [
+        'Quotation',
         { type: 'Quotation', id },
         { type: 'Quotation', id: 'LIST' },
         { type: 'Quotation', id: 'ME_LIST' },

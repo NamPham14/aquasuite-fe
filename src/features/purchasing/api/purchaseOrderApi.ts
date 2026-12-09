@@ -181,6 +181,14 @@ export const purchaseOrderApi = baseApi.injectEndpoints({
       query: () => '/purchasing/purchase-orders/suppliers',
       transformResponse: (res: any) => res?.data ?? res,
     }),
+
+    exportPurchaseOrderPdf: builder.query<Blob, string>({
+      query: (id) => ({
+        url: `/purchasing/purchase-orders/${id}/pdf`,
+        cache: 'no-store',
+        responseHandler: (response) => response.blob(),
+      }),
+    }),
   }),
   overrideExisting: false,
 })
@@ -198,4 +206,5 @@ export const {
   useLazyGetRestockPrefillQuery,
   useGetSupplierItemsQuery,
   useGetActiveSuppliersQuery,
+  useLazyExportPurchaseOrderPdfQuery,
 } = purchaseOrderApi

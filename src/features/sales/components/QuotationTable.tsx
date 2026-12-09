@@ -441,11 +441,6 @@ export function QuotationTable({
                   onClick: () => onSend(row),
                   className: 'border-sky-800 bg-sky-700 hover:bg-sky-800 text-white',
                 }
-                moreItems.push({
-                  icon: GitBranch,
-                  label: 'Tạo bản Revision mới',
-                  onClick: () => onCreateRevision(row),
-                })
                 break
               }
 
@@ -456,11 +451,6 @@ export function QuotationTable({
                   onClick: () => onMarkAccepted(row),
                   className: 'border-emerald-700 bg-emerald-600 hover:bg-emerald-700 text-white',
                 }
-                moreItems.push({
-                  icon: GitBranch,
-                  label: 'Tạo bản Revision mới',
-                  onClick: () => onCreateRevision(row),
-                })
                 moreItems.push({
                   icon: XCircle,
                   label: 'Ghi nhận mất dự án',
@@ -491,12 +481,15 @@ export function QuotationTable({
               }
 
               case 'LOST': {
-                // Mất dự án -> Cho phép tạo bản revision mới để tái đàm phán / hồi sinh dự án
-                moreItems.push({
-                  icon: GitBranch,
-                  label: 'Tạo bản Revision mới',
-                  onClick: () => onCreateRevision(row),
-                })
+                // Mất dự án (và mã báo giá chưa có bản nào đã chốt đơn) -> Cho phép tạo bản revision mới
+                const hasAcceptedInGroup = group.revisions.some((r) => r.status === 'ACCEPTED')
+                if (!hasAcceptedInGroup) {
+                  moreItems.push({
+                    icon: GitBranch,
+                    label: 'Tạo bản Revision mới',
+                    onClick: () => onCreateRevision(row),
+                  })
+                }
                 break
               }
 

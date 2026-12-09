@@ -15,6 +15,7 @@ import {
   useConfirmPurchaseOrderMutation,
   useCancelPurchaseOrderMutation,
   useClosePurchaseOrderMutation,
+  useLazyExportPurchaseOrderPdfQuery,
 } from '../../features/purchasing/api/purchaseOrderApi'
 import { usePurchaseOrderFilters } from '../../features/purchasing/hooks/usePurchaseOrderFilters'
 import { PurchaseOrderTable } from '../../features/purchasing/components/PurchaseOrderTable'
@@ -53,6 +54,7 @@ export function PurchaseOrdersPage() {
   const [confirmPo] = useConfirmPurchaseOrderMutation()
   const [cancelPo] = useCancelPurchaseOrderMutation()
   const [closePo] = useClosePurchaseOrderMutation()
+  const [exportPoPdf] = useLazyExportPurchaseOrderPdfQuery()
 
   // Dialog State
   const [dialogAction, setDialogAction] = useState<POActionType | null>(null)
@@ -104,21 +106,7 @@ export function PurchaseOrdersPage() {
 
   const handleExportPdf = async (po: PurchaseOrderListItemResponse) => {
     try {
-      const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1'
-      const token =
-        localStorage.getItem('auth_access_token') || sessionStorage.getItem('auth_access_token')
-
-      const response = await fetch(`${baseUrl}/purchasing/purchase-orders/${po.purchaseOrderId}/pdf`, {
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      })
-
-      if (!response.ok) {
-        throw new Error(`Xuất PDF thất bại (Mã lỗi ${response.status})`)
-      }
-
-      const blob = await response.blob()
+      const blob = await exportPoPdf(po.purchaseOrderId).unwrap()
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -130,7 +118,7 @@ export function PurchaseOrdersPage() {
 
       toast.success(`Đã tải xuống file PDF cho đơn ${po.poCode}`)
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể xuất file PDF')
+      toast.error(err?.data?.message || err?.message || 'Không thể xuất file PDF')
     }
   }
 

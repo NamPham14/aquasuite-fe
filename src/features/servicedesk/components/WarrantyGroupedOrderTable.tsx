@@ -35,23 +35,25 @@ function summarizeProducts(records: readonly WarrantyRecordListItem[]): {
     return { primaryTitle: '—', extraNote: null }
   }
   const first = records[0]
-  const primaryTitle = first.productName || first.variantName || first.sku || 'Sản phẩm'
+  const firstTitle = first.productName || first.variantName || first.sku || 'Sản phẩm'
   if (records.length === 1) {
     return {
-      primaryTitle,
+      primaryTitle: firstTitle,
       extraNote: first.sku ? `SKU: ${first.sku}` : null,
     }
   }
-  const distinctNames = new Set(records.map((r) => r.productName || r.variantName || r.sku || r.warrantyCode))
-  if (distinctNames.size === 1) {
+  const distinctNames = Array.from(
+    new Set(records.map((r) => r.productName || r.variantName || r.sku || r.warrantyCode)),
+  )
+  if (distinctNames.length === 1) {
     return {
-      primaryTitle,
+      primaryTitle: firstTitle,
       extraNote: `${records.length} thẻ bảo hành (cùng dòng sản phẩm)`,
     }
   }
   return {
-    primaryTitle,
-    extraNote: `+ ${records.length - 1} thẻ sản phẩm khác trong đơn`,
+    primaryTitle: distinctNames.join(' · '),
+    extraNote: `${records.length} thẻ bảo hành cho ${distinctNames.length} sản phẩm`,
   }
 }
 

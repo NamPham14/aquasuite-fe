@@ -55,7 +55,7 @@ export function WarrantyRecordsPage({ customerScope = false }: { customerScope?:
   const [displayStatus, setDisplayStatus] = useState<WarrantyDisplayStatus | ''>('')
   const [page, setPage] = useState(1)
   const [viewMode, setViewMode] = useState<'grouped' | 'flat'>('grouped')
-  const [expandedGroupKeys, setExpandedGroupKeys] = useState<Set<string>>(() => new Set())
+  const [collapsedGroupKeys, setCollapsedGroupKeys] = useState<Set<string>>(() => new Set())
 
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [voidTarget, setVoidTarget] = useState<WarrantyRecordListItem | null>(null)
@@ -91,11 +91,15 @@ export function WarrantyRecordsPage({ customerScope = false }: { customerScope?:
     () => orderGroups.filter((g) => !g.isAdHoc).map((g) => g.groupKey),
     [orderGroups],
   )
+  const expandedGroupKeys = useMemo(
+    () => new Set(expandableKeys.filter((key) => !collapsedGroupKeys.has(key))),
+    [expandableKeys, collapsedGroupKeys],
+  )
   const allExpanded =
-    expandableKeys.length > 0 && expandableKeys.every((key) => expandedGroupKeys.has(key))
+    expandableKeys.length > 0 && expandableKeys.every((key) => !collapsedGroupKeys.has(key))
 
   const toggleGroup = (groupKey: string) => {
-    setExpandedGroupKeys((prev) => {
+    setCollapsedGroupKeys((prev) => {
       const next = new Set(prev)
       if (next.has(groupKey)) {
         next.delete(groupKey)
@@ -108,9 +112,9 @@ export function WarrantyRecordsPage({ customerScope = false }: { customerScope?:
 
   const toggleExpandAll = () => {
     if (allExpanded) {
-      setExpandedGroupKeys(new Set())
+      setCollapsedGroupKeys(new Set(expandableKeys))
     } else {
-      setExpandedGroupKeys(new Set(expandableKeys))
+      setCollapsedGroupKeys(new Set())
     }
   }
 

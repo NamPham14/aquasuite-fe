@@ -854,21 +854,50 @@ export function QuotationEditorModal({
                   <span>{formatMoney(displaySummary?.netAmount)}</span>
                 </div>
 
-                {/* Dropdown VAT chuẩn Backend AllowedVatRate */}
-                <div className="flex justify-between items-center py-1">
+                {/* Nhập tự do VAT (0 - 100%) kèm nút chọn nhanh */}
+                <div className="flex justify-between items-center py-1 gap-2">
                   <span className="font-medium text-slate-700">Thuế GTGT (VAT):</span>
-                  <div className="flex items-center gap-2">
-                    <select
-                      className="rounded border border-slate-300 px-2 py-1 text-xs font-bold text-sky-800 bg-white"
-                      value={vatRate}
-                      onChange={(e) => setVatRate(Number(e.target.value))}
-                    >
-                      <option value={10}>10% (Chuẩn)</option>
-                      <option value={8}>8% (Ưu đãi)</option>
-                      <option value={5}>5%</option>
-                      <option value={0}>0% (Không thuế)</option>
-                    </select>
-                    <span className="font-semibold text-slate-800">
+                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    <div className="inline-flex items-center rounded border border-slate-300 bg-white px-2 py-1 focus-within:border-sky-500">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.5"
+                        aria-label="Thuế GTGT (%)"
+                        className="w-12 bg-transparent text-right text-xs font-bold text-sky-800 focus:outline-none tabular-nums"
+                        value={vatRate}
+                        onChange={(e) => {
+                          const raw = e.target.value
+                          if (raw === '') {
+                            setVatRate(0)
+                            return
+                          }
+                          const parsed = Number(raw)
+                          if (Number.isFinite(parsed)) {
+                            setVatRate(Math.min(100, Math.max(0, parsed)))
+                          }
+                        }}
+                      />
+                      <span className="ml-0.5 text-xs font-semibold text-slate-500">%</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {[0, 5, 8, 10].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setVatRate(preset)}
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium border transition cursor-pointer ${
+                            Number(vatRate) === preset
+                              ? 'border-sky-600 bg-sky-50 text-sky-800'
+                              : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-700'
+                          }`}
+                        >
+                          {preset}%
+                        </button>
+                      ))}
+                    </div>
+                    <span className="font-semibold text-slate-800 tabular-nums">
                       {formatMoney(displaySummary?.vatAmount)}
                     </span>
                   </div>

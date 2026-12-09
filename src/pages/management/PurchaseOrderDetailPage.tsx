@@ -19,6 +19,7 @@ import {
   useConfirmPurchaseOrderMutation,
   useCancelPurchaseOrderMutation,
   useClosePurchaseOrderMutation,
+  useLazyExportPurchaseOrderPdfQuery,
 } from '../../features/purchasing/api/purchaseOrderApi'
 import { PurchaseOrderStatusBadge } from '../../features/purchasing/components/PurchaseOrderStatusBadge'
 import { ReceiptProgressTable } from '../../features/purchasing/components/ReceiptProgressTable'
@@ -43,6 +44,7 @@ export function PurchaseOrderDetailPage() {
   const [confirmPo] = useConfirmPurchaseOrderMutation()
   const [cancelPo] = useCancelPurchaseOrderMutation()
   const [closePo] = useClosePurchaseOrderMutation()
+  const [exportPoPdf] = useLazyExportPurchaseOrderPdfQuery()
 
   const { user } = useAuth()
   const canReceiveStock = (user?.roles ?? []).some((r) => r === 'SHOP_OWNER' || r === 'ACCOUNTANT')
@@ -81,21 +83,7 @@ export function PurchaseOrderDetailPage() {
   const handleExportPdf = async () => {
     if (!po) return
     try {
-      const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api/v1'
-      const token =
-        localStorage.getItem('auth_access_token') || sessionStorage.getItem('auth_access_token')
-
-      const response = await fetch(`${baseUrl}/purchasing/purchase-orders/${po.purchaseOrderId}/pdf`, {
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      })
-
-      if (!response.ok) {
-        throw new Error(`Xuất PDF thất bại (Mã lỗi ${response.status})`)
-      }
-
-      const blob = await response.blob()
+      const blob = await exportPoPdf(po.purchaseOrderId).unwrap()
       const url = window.URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -107,7 +95,7 @@ export function PurchaseOrderDetailPage() {
 
       toast.success(`Đã tải xuống file PDF cho đơn ${po.poCode}`)
     } catch (err: any) {
-      toast.error(err?.message || 'Không thể xuất file PDF')
+      toast.error(err?.data?.message || err?.message || 'Không thể xuất file PDF')
     }
   }
 
