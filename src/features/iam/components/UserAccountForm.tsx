@@ -8,7 +8,7 @@ const strongTemporaryPassword = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9
 
 const ROLE_META: Record<string, { label: string; desc: string }> = {
   SHOP_OWNER: { label: 'Chủ cửa hàng', desc: 'Quản trị toàn bộ hệ thống và tài khoản nội bộ' },
-  STORE_OWNER: { label: 'Chủ cửa hàng', desc: 'Quản trị toàn bộ hệ thống và tài khoản nội bộ' },
+  // STORE_OWNER: { label: 'Chủ cửa hàng', desc: 'Quản trị toàn bộ hệ thống và tài khoản nội bộ' },
   SALES_STAFF: { label: 'Nhân viên bán hàng', desc: 'Bán hàng, tạo đơn và chăm sóc khách hàng' },
   SHIPPER: { label: 'Shipper', desc: 'Giao hàng và xác nhận bàn giao' },
   ACCOUNTANT: { label: 'Kế toán', desc: 'Hóa đơn, thanh toán và công nợ' },

@@ -1529,6 +1529,10 @@ function VoucherFormModal({
     confirmPaidState.isLoading
 
   const isRefundLocked = Boolean(prefill.linkedRefundTransactionId)
+  const isGrnLocked = Boolean(prefill.sourceGoodsReceiptId)
+  const grnAutoPdfName = prefill.sourceGoodsReceiptId
+    ? `PhieuNhapKho_${prefill.sourceGrnCode || prefill.sourceGoodsReceiptId}.pdf`
+    : ''
   const isInternalTransfer = voucherCategory === 'INTERNAL_TRANSFER'
   const isPnlEditable =
     voucherCategory === 'OPERATING_EXPENSE' ||
@@ -1682,8 +1686,9 @@ function VoucherFormModal({
 
         {prefill.sourceGrnCode && (
           <Notice tone="info" title={`Liên kết phiếu nhập kho ${prefill.sourceGrnCode}`}>
-            Hệ thống đã tự động điền nhà cung cấp, số tiền <strong>{formatVnd(Number(amount))}</strong> và nội dung thanh toán từ phiếu nhập kho{' '}
-            <strong>{prefill.sourceGrnCode}</strong> ({prefill.sourcePoCode}). Bạn có thể tải tệp phiếu nhập hàng / hóa đơn NCC ở mục chứng từ gốc bên dưới làm bằng chứng.
+            Hệ thống đã tự động điền và khóa các thông tin gắn với phiếu nhập kho{' '}
+            <strong>{prefill.sourceGrnCode}</strong> ({prefill.sourcePoCode}): nhà cung cấp, số tiền{' '}
+            <strong>{formatVnd(Number(amount))}</strong>, nội dung thanh toán, mã chứng từ và tệp PDF phiếu nhập kho. Bạn vẫn có thể chọn tài khoản quỹ, phương thức chi và tải thêm chứng từ bổ sung (nếu có).
           </Notice>
         )}
 
@@ -1698,7 +1703,7 @@ function VoucherFormModal({
             <select
               id="vf-category"
               value={voucherCategory}
-              disabled={isRefundLocked}
+              disabled={isRefundLocked || isGrnLocked}
               onChange={(e) => handleCategoryChange(e.target.value as PaymentVoucherCategory)}
               className={managementFieldClass}
             >
@@ -1714,7 +1719,7 @@ function VoucherFormModal({
             <select
               id="vf-payeeType"
               value={payeeType}
-              disabled={isRefundLocked}
+              disabled={isRefundLocked || isGrnLocked}
               onChange={(e) => setPayeeType(e.target.value as PayeeType)}
               className={managementFieldClass}
             >
@@ -1802,7 +1807,7 @@ function VoucherFormModal({
               type="number"
               min="1"
               step="1000"
-              disabled={isRefundLocked}
+              disabled={isRefundLocked || isGrnLocked}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               className={managementFieldClass}
@@ -1814,6 +1819,7 @@ function VoucherFormModal({
               id="vf-recipient"
               value={recipientName}
               maxLength={200}
+              disabled={isGrnLocked}
               onChange={(e) => setRecipientName(e.target.value)}
               className={managementFieldClass}
               placeholder="Tên người nhận hoặc nhà cung cấp"
@@ -1824,6 +1830,7 @@ function VoucherFormModal({
             <input
               id="vf-address"
               value={recipientAddress}
+              disabled={isGrnLocked}
               onChange={(e) => setRecipientAddress(e.target.value)}
               className={managementFieldClass}
               placeholder="Địa chỉ liên hệ"
@@ -1861,6 +1868,7 @@ function VoucherFormModal({
             id="vf-reason"
             rows={3}
             value={reason}
+            disabled={isGrnLocked}
             onChange={(e) => setReason(e.target.value)}
             className={managementFieldClass}
             placeholder="Ghi rõ mục đích chi tiền..."
@@ -1931,14 +1939,16 @@ function VoucherFormModal({
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveAttachedFile(file.fileName)}
-                    className="rounded p-0.5 text-rose-600 hover:bg-rose-100"
-                    title="Gỡ tệp"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
+                  {!(isGrnLocked && file.originalFileName === grnAutoPdfName) && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAttachedFile(file.fileName)}
+                      className="rounded p-0.5 text-rose-600 hover:bg-rose-100"
+                      title="Gỡ tệp"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -1949,7 +1959,7 @@ function VoucherFormModal({
               <input
                 id="vf-docCount"
                 type="number"
-                min="0"
+                min={attachedFiles.length}
                 value={attachedDocCount}
                 onChange={(e) => setAttachedDocCount(e.target.value)}
                 className={managementFieldClass}
@@ -1960,6 +1970,7 @@ function VoucherFormModal({
                 <input
                   id="vf-docRefs"
                   value={attachedDocText}
+                  disabled={isGrnLocked}
                   onChange={(e) => setAttachedDocText(e.target.value)}
                   className={managementFieldClass}
                   placeholder="VD: GRN26120815519733 · HĐ NCC: HD-08122026..."
