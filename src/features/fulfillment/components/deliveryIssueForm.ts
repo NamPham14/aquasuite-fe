@@ -16,7 +16,7 @@ export function validateDeliveryLines(candidates: DeliveryCandidates, quantities
   if (chosen.some((line) => line.serialTracking)) return 'Chưa hỗ trợ xuất giao hàng quản lý serial. Vui lòng bỏ dòng serial khỏi đợt giao này.'
   if (chosen.some((line) => {
     const raw = quantities[line.orderItemId].trim(), qty = Number(raw)
-    return !/^\d{1,10}(\.\d{1,2})?$/.test(raw) || qty < 0.01 || !Number.isFinite(line.dispatchableQty) || qty > Number(line.dispatchableQty)
-  })) return 'Số lượng phải từ 0,01, tối đa 2 số thập phân và không vượt lượng hiện có thể giao.'
+    return !/^\d{1,10}$/.test(raw) || !Number.isInteger(qty) || qty < 1 || !Number.isFinite(line.dispatchableQty) || qty > Number(line.dispatchableQty)
+  })) return 'Số lượng phải là số nguyên từ 1 và không vượt lượng hiện có thể giao.'
   return ''
 }

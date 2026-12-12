@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Truck } from 'lucide-react'
+import { DeliveryOrderGroups } from './DeliveryOrderGroups'
+import { Button } from '../../../shared/ui/Button'
 import { useAuth } from '../../iam'
 import { normalizeApiError } from '../../../shared/api/apiError'
 import { ManagementFilterBar, ManagementPageHeader, ManagementPageShell, ManagementSelect } from '../../../shared/ui/ManagementPage'
@@ -25,6 +27,8 @@ export function DeliveryList({ mine = false, orderId, issueNotes = false }: { mi
   const [selected, setSelected] = useState<string[]>([])
   const [assigning, setAssigning] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [grouped, setGrouped] = useState(true)
+  const canGroup = !orderId && !issueNotes
   const invalidDates = !!(filters.scheduledFrom && filters.scheduledTo && filters.scheduledFrom > filters.scheduledTo)
   const { currentData: data, isFetching, error, refetch } = useGetDeliveriesQuery({ mine, orderId, page, size: 20,
     ...Object.fromEntries(Object.entries(applied).filter(([, v]) => v)),
@@ -52,6 +56,10 @@ export function DeliveryList({ mine = false, orderId, issueNotes = false }: { mi
     ...(!mine ? [{ key: 'shipper', header: 'Shipper', cell: (r: Delivery) => <span title={r.shipperId ?? undefined} className="inline-block max-w-36 truncate align-middle text-aqs-ink">{r.shipperId ? (shipperNameMap.get(r.shipperId) ?? r.shipperId) : 'Chưa phân công'}</span> }] : []),
     { key: 'cod', header: 'COD', align: 'right', cell: (r) => r.codRequired ? deliveryMoney(r.codAmount) : 'Không thu COD' },
   ]
+  const renderDeliveries = (rows: Delivery[]) => <>
+        <div className="hidden sm:block"><ManagementTable columns={canGroup && grouped ? columns.filter(column => column.key !== 'order') : columns} rows={rows} rowKey={(r) => r.deliveryId} labelledBy="delivery-list-title" emptyMessage="Không có đợt giao phù hợp." /></div>
+        <div className="divide-y divide-aqs-divider sm:hidden">{rows.length ? rows.map((r) => <article key={r.deliveryId} className="space-y-3 p-4 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><Link className="font-mono font-bold text-aqs-accent hover:underline" to={`/app/deliveries/${r.deliveryId}`}>{r.deliveryCode} · Đợt {r.batchNo ?? '—'}</Link><DeliveryBadge status={r.deliveryStatus} /></div><p className="break-all text-xs text-aqs-ink-faint">Đơn hàng (ID): {r.orderId}</p><p><strong className="text-aqs-ink">{r.recipientName || '—'}</strong> · {r.recipientPhone || '—'}</p><p className="break-words text-aqs-ink-muted">{r.deliveryAddress || 'Chưa có địa chỉ'}</p><div className="flex flex-wrap justify-between gap-2 text-xs text-aqs-ink-muted"><span>Hẹn giao: {deliveryDate(r.scheduledDate)}</span><strong className="text-aqs-ink">{r.codRequired ? `COD: ${deliveryMoney(r.codAmount)}` : 'Không thu COD'}</strong></div>{!mine && !orderId && !issueNotes && <label className="flex min-h-10 items-center gap-2 text-xs"><input type="checkbox" checked={selected.includes(r.deliveryId)} disabled={!canAssignDelivery(r)} onChange={(e) => setSelected(e.target.checked ? [...selected, r.deliveryId] : selected.filter((v) => v !== r.deliveryId))} />Chọn phân công{!canAssignDelivery(r) && ' (đã nhận hàng hoặc kết thúc)'}</label>}</article>) : <p className="p-8 text-center text-sm text-aqs-ink-muted">Không có đợt giao phù hợp.</p>}</div>
+  </>
   const title = issueNotes ? 'Phiếu xuất kho' : orderId ? 'Các đợt giao của đơn' : mine ? 'Đơn giao của tôi' : 'Quản lý giao hàng'
   return <ManagementPageShell>
     {!orderId && <ManagementPageHeader title={title} breadcrumb={title} group="Kho vận & Cung ứng" description={issueNotes ? 'Danh sách phiếu nháp và đã xác nhận xuất kho. Mở chi tiết phiếu đã xuất để tải PDF.' : mine ? 'Nhận hàng và cập nhật kết quả từng đợt giao.' : 'Phân công và theo dõi các phiếu đã xuất kho.'} icon={<Truck className="h-5 w-5" />} />}
@@ -81,10 +89,9 @@ export function DeliveryList({ mine = false, orderId, issueNotes = false }: { mi
       {invalidDates && <p role="alert" className="text-xs text-aqs-danger">Ngày kết thúc phải từ ngày bắt đầu trở đi.</p>}
     </ManagementFilterBar></form>}
     <section className="overflow-hidden rounded-card border border-aqs-border bg-aqs-surface" aria-busy={isFetching}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-aqs-border px-5 py-4"><h2 id="delivery-list-title" className="text-base font-bold text-aqs-ink">{title}</h2>{!mine && !orderId && !issueNotes && <button className={deliveryPrimary} disabled={!selected.length || isFetching || !!error} onClick={() => setAssigning(true)}>Phân công / Đổi shipper ({selected.length})</button>}</div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-aqs-border px-5 py-4"><h2 id="delivery-list-title" className="text-base font-bold text-aqs-ink">{title}</h2>{canGroup && <div role="group" aria-label="Chế độ hiển thị giao hàng" className="flex flex-wrap gap-2"><Button size="sm" variant={grouped ? 'primary' : 'secondary'} aria-pressed={grouped} onClick={() => setGrouped(true)}>Theo đơn hàng</Button><Button size="sm" variant={!grouped ? 'primary' : 'secondary'} aria-pressed={!grouped} onClick={() => setGrouped(false)}>Từng lượt giao</Button></div>}{!mine && !orderId && !issueNotes && <button className={deliveryPrimary} disabled={!selected.length || isFetching || !!error} onClick={() => setAssigning(true)}>Phân công / Đổi shipper ({selected.length})</button>}</div>
       {isFetching ? <ManagementTableSkeleton columns={columns.length} rows={5} label="Đang tải danh sách giao hàng" /> : error ? <ErrorState compact sectionLabel={title} title="Không thể tải danh sách giao hàng" message={normalizeApiError(error).message} retrying={isFetching} onRetry={() => void refetch()} /> : <>
-        <div className="hidden sm:block"><ManagementTable columns={columns} rows={data?.content ?? []} rowKey={(r) => r.deliveryId} labelledBy="delivery-list-title" emptyMessage="Không có đợt giao phù hợp." /></div>
-        <div className="divide-y divide-aqs-divider sm:hidden">{data?.content.length ? data.content.map((r) => <article key={r.deliveryId} className="space-y-3 p-4 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><Link className="font-mono font-bold text-aqs-accent hover:underline" to={`/app/deliveries/${r.deliveryId}`}>{r.deliveryCode} · Đợt {r.batchNo ?? '—'}</Link><DeliveryBadge status={r.deliveryStatus} /></div><p className="break-all text-xs text-aqs-ink-faint">Đơn hàng (ID): {r.orderId}</p><p><strong className="text-aqs-ink">{r.recipientName || '—'}</strong> · {r.recipientPhone || '—'}</p><p className="break-words text-aqs-ink-muted">{r.deliveryAddress || 'Chưa có địa chỉ'}</p><div className="flex flex-wrap justify-between gap-2 text-xs text-aqs-ink-muted"><span>Hẹn giao: {deliveryDate(r.scheduledDate)}</span><strong className="text-aqs-ink">{r.codRequired ? `COD: ${deliveryMoney(r.codAmount)}` : 'Không thu COD'}</strong></div>{!mine && !orderId && !issueNotes && <label className="flex min-h-10 items-center gap-2 text-xs"><input type="checkbox" checked={selected.includes(r.deliveryId)} disabled={!canAssignDelivery(r)} onChange={(e) => setSelected(e.target.checked ? [...selected, r.deliveryId] : selected.filter((v) => v !== r.deliveryId))} />Chọn phân công{!canAssignDelivery(r) && ' (đã nhận hàng hoặc kết thúc)'}</label>}</article>) : <p className="p-8 text-center text-sm text-aqs-ink-muted">Không có đợt giao phù hợp.</p>}</div>
+        {canGroup && grouped ? <DeliveryOrderGroups canViewOrder={!mine} rows={data?.content ?? []} renderDeliveries={renderDeliveries} /> : renderDeliveries(data?.content ?? [])}
       </>}
       {data && !error && <DeliveryPagination page={page} totalPages={data.totalPages} totalElements={data.totalElements} busy={isFetching} onChange={(p) => { setPage(p); setSelected([]) }} />}
     </section>

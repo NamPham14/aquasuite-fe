@@ -29,7 +29,7 @@ Không dùng tồn khả dụng thay số còn được xuất hoặc cộng hà
   hoặc legacy chưa đối chiếu; eligible chỉ mang tính tham khảo, BE kiểm tra lại khi ghi.
 - Kho cố định WH_MAIN; người nhận <=255 ký tự, điện thoại <=32, địa chỉ <=2000;
   ngày giờ hẹn giao không bắt buộc, nhập theo giờ Việt Nam và gửi offset +07:00.
-- Chọn 1–100 dòng không trùng, số lượng từ 0.01, tối đa 10 chữ số nguyên/2 thập phân,
+- Chọn 1–100 dòng không trùng, số lượng là số nguyên từ 1, tối đa 10 chữ số,
   không vượt remainingQty. Nhập 0 để không chọn dòng. Hàng serial chưa được BE hỗ trợ.
 - COD là số nguyên VND 0..9999999999999, ghi chú <=1000 ký tự. Không chặn theo cọc/PAID.
   BE kiểm tra khả năng thu COD khi confirm, không phải khi tạo nháp.
@@ -81,6 +81,12 @@ chưa phải lịch sử bất biến của mọi lần đổi shipper hoặc gi
 BE thực thi quyền trên từng bản ghi và kiểm tra trạng thái khi ghi.
 
 ## Contract và giới hạn
+
+- `/app/deliveries` và `/app/my-deliveries` mặc định nhóm theo đơn hàng, mở/thu gọn các lượt giao bên dưới;
+  có thể chuyển về chế độ từng lượt giao. Nhóm dùng `orderId` thực tế từ response,
+  chỉ bao gồm các lượt trong trang và bộ lọc hiện tại; không phải phân trang theo đơn.
+  Một đơn có thể xuất hiện ở nhiều trang. Không suy diễn mã đơn từ UUID.
+  Các màn phiếu xuất kho và tab giao hàng trong đơn giữ cách hiển thị cũ.
 
 - API dùng baseApi có bearer/refresh hiện có. Không thay đổi contract xác thực.
 - Danh sách dùng Spring Page `content`, page bắt đầu từ 0, size 20.

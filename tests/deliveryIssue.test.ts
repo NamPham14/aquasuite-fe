@@ -70,13 +70,13 @@ test('confirm/cancel use bodyless POST and confirmation invalidates reservation/
   for (let i = 0; i < calls.length; i++) { assert.equal(calls[i].method, 'POST'); assert.equal(await calls[i].text(), '') }
   assert.match(calls[0].url, /draft\/confirm-issue$/); assert.match(calls[1].url, /draft\/cancel-draft$/)
 })
-test('quantity validation uses dispatchable capacity, supports two decimals and max 100 lines', () => {
+test('quantity validation uses dispatchable capacity, requires whole numbers and max 100 lines', () => {
   const limited = { ...candidates, items: candidates.items.map(line => ({ ...line, dispatchableQty: 2 })) }
   assert.ok(validateDeliveryLines(limited, { line: '3' }))
   assert.equal(validateDeliveryLines(limited, { line: '2' }), '')
   assert.equal(validateDeliveryLines(candidates, { line: '7' }), '')
-  assert.equal(validateDeliveryLines(candidates, { line: '0.01' }), '')
-  for (const value of ['0', '-1', '7.01', '0.001', 'NaN', '1e1', '10000000000']) assert.ok(validateDeliveryLines(candidates, { line: value }), value)
+  assert.equal(validateDeliveryLines(candidates, { line: '1' }), '')
+  for (const value of ['0', '-1', '0.1', '0.32', '0.97', '0.01', '1.5', '1.00', '7.01', '0.001', 'NaN', '1e1', '10000000000']) assert.ok(validateDeliveryLines(candidates, { line: value }), value)
   const many = { ...candidates, items: Array.from({ length: 101 }, (_, i) => ({ ...candidates.items[0], orderItemId: `line-${i}` })) }
   assert.ok(validateDeliveryLines(many, Object.fromEntries(many.items.map((l) => [l.orderItemId, '1']))))
   assert.equal(canManageDeliveries(['SHOP_OWNER']), true); assert.equal(canManageDeliveries(['ACCOUNTANT']), true)
