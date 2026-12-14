@@ -175,11 +175,15 @@ export const purchaseOrderApi = baseApi.injectEndpoints({
         return `/purchasing/purchase-orders/supplier-items?${params.toString()}`
       },
       transformResponse: (res: any) => res?.data ?? res,
+      providesTags: (_res, _err, { supplierId }) => [
+        { type: 'PurchaseOrder', id: `SUPPLIER_ITEMS_${supplierId}` },
+      ],
     }),
 
     getActiveSuppliers: builder.query<SupplierOptionResponse[], void>({
       query: () => '/purchasing/purchase-orders/suppliers',
       transformResponse: (res: any) => res?.data ?? res,
+      providesTags: [{ type: 'PurchaseOrder', id: 'SUPPLIERS' }],
     }),
 
     exportPurchaseOrderPdf: builder.query<Blob, string>({

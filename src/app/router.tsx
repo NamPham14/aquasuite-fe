@@ -47,6 +47,10 @@ import { PurchaseOrdersPage } from '../pages/management/PurchaseOrdersPage'
 import { PurchaseOrderCreatePage } from '../pages/management/PurchaseOrderCreatePage'
 import { PurchaseOrderEditPage } from '../pages/management/PurchaseOrderEditPage'
 import { PurchaseOrderDetailPage } from '../pages/management/PurchaseOrderDetailPage'
+import { SuppliersPage } from '../pages/management/SuppliersPage'
+import { SupplierDetailPage } from '../pages/management/SupplierDetailPage'
+import { CustomersPage } from '../pages/management/CustomersPage'
+import { CustomerDetailDashboardPage } from '../pages/management/CustomerDetailDashboardPage'
 import { WarrantyRecordsPage } from '../pages/management/WarrantyRecordsPage'
 import { WarrantyRecordDetailPage } from '../pages/management/WarrantyRecordDetailPage'
 import { MyWarrantyTicketsPage } from '../pages/customer/MyWarrantyTicketsPage'
@@ -200,6 +204,14 @@ export const routeConfig: RouteObject[] = [
             element: <PurchaseOrderEditPage />,
           },
           {
+            path: 'suppliers',
+            element: <SuppliersPage />,
+          },
+          {
+            path: 'suppliers/:id',
+            element: <SupplierDetailPage />,
+          },
+          {
             path: 'orders',
             element: <OrdersPage />,
           },
@@ -218,6 +230,14 @@ export const routeConfig: RouteObject[] = [
           {
             path: 'order-modification-requests/:requestId',
             element: <OrderModificationRequestsPage />,
+          },
+          {
+            path: 'customers',
+            element: <CustomersPage />,
+          },
+          {
+            path: 'customers/:customerId',
+            element: <CustomerDetailDashboardPage />,
           },
           {
             path: 'system-info',
