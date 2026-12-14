@@ -26,6 +26,7 @@ import {
   useGetInventoryInboundSummariesQuery,
 } from '../../features/inventory/api/inboundTrackingApi'
 import { InventoryStatusBadge } from '../../features/inventory/components/InventoryStatusBadge'
+import { InventoryAdjustmentDialog } from '../../features/inventory/components/InventoryAdjustmentDialog'
 import { InventoryThresholdDialog } from '../../features/inventory/components/InventoryThresholdDialog'
 import {
   InventoryDetailDialog,
@@ -118,6 +119,7 @@ export function InventoryPage() {
     item: InventoryListItem
     tab: InventoryDetailTab
   } | null>(null)
+  const [adjustmentItem, setAdjustmentItem] = useState<InventoryListItem | null>(null)
   const [thresholdItem, setThresholdItem] = useState<InventoryListItem | null>(null)
   const [receivingPo, setReceivingPo] = useState<{
     purchaseOrderId: string
@@ -313,6 +315,14 @@ export function InventoryPage() {
                 onClick={() => setThresholdItem(r)}
               />
             )}
+            {isOwner && (
+              <ManagementActionButton
+                variant="edit"
+                label="Điều chỉnh tồn"
+                ariaLabel={`Điều chỉnh tồn ${r.sku ?? r.productName}`}
+                onClick={() => setAdjustmentItem(r)}
+              />
+            )}
           </div>
         )
       },
@@ -334,7 +344,7 @@ export function InventoryPage() {
               icon={<ListChecks />}
               onClick={() => setBulkModalOpen(true)}
             >
-              Chọn hàng loạt nhập kho / hỏi giá
+              Chọn hàng để đặt mua
             </Button>
             <Button
               variant="secondary"
@@ -507,6 +517,10 @@ export function InventoryPage() {
           onClose={() => setDetailState(null)}
           onOpenReceivePo={(po) => setReceivingPo(po)}
         />
+      )}
+
+      {isOwner && adjustmentItem && (
+        <InventoryAdjustmentDialog item={adjustmentItem} onClose={() => setAdjustmentItem(null)} />
       )}
 
       {thresholdItem && (

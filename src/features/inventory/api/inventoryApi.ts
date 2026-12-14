@@ -84,6 +84,16 @@ export const inventoryApi = baseApi.injectEndpoints({
       providesTags: (_res, _err, { variantId }) => [{ type: 'Inventory', id: `MOVEMENTS-${variantId}` }],
     }),
 
+    adjustInventory: builder.mutation<{ success: boolean }, { variantId: string; deltaQty: number; reason: string }>({
+      query: (body) => ({ url: '/inventory/adjust', method: 'POST', body }),
+      invalidatesTags: (_result, error, { variantId }) => error ? [] : [
+        { type: 'Inventory', id: variantId },
+        { type: 'Inventory', id: 'LIST' },
+        { type: 'Inventory', id: 'LOW_STOCK' },
+        { type: 'Inventory', id: `MOVEMENTS-${variantId}` },
+      ],
+    }),
+
     /**
      * Cấu hình ngưỡng tồn an toàn (min/max) của một SKU — chỉ Chủ cửa hàng.
      * Invalidate danh sách + chi tiết để UI phản ánh trạng thái tồn thấp mới ngay.
@@ -111,4 +121,5 @@ export const {
   useGetInventoryDetailQuery,
   useGetStockMovementsQuery,
   useUpdateThresholdMutation,
+  useAdjustInventoryMutation,
 } = inventoryApi

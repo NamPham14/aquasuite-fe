@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CheckCircle2, Copy, MessageSquare, ShoppingCart, Sparkles, Truck } from 'lucide-react'
+import { CheckCircle2, Copy, MessageSquare, ShoppingCart, Truck } from 'lucide-react'
 import { toast } from 'sonner'
 import { ManagementDialog } from '../../../shared/ui/ManagementDialog'
 import { Button } from '../../../shared/ui/Button'
@@ -40,7 +40,6 @@ export function BulkReplenishmentModal({
   const [supplierId, setSupplierId] = useState('')
   const [categoryId, setCategoryId] = useState('')
   const [stockCondition, setStockCondition] = useState<StockConditionFilter>('LOW_STOCK')
-  const [thresholdQty, setThresholdQty] = useState('10')
   const [keyword, setKeyword] = useState('')
   const [includeUnlinkedSkus, setIncludeUnlinkedSkus] = useState(Boolean(initialVariantId))
   const [page, setPage] = useState(1)
@@ -50,15 +49,11 @@ export function BulkReplenishmentModal({
   const [messageText, setMessageText] = useState('')
   const preselectedInitialRef = useRef(false)
 
-  const needsThreshold = stockCondition === 'BELOW_QTY' || stockCondition === 'ABOVE_QTY'
-  const parsedThreshold = needsThreshold && thresholdQty !== '' ? Number(thresholdQty) : undefined
-
   const { data: candidatesPage, isFetching } = useGetReplenishmentCandidatesQuery(
     {
       supplierId: supplierId || undefined,
       categoryId: categoryId || undefined,
       stockCondition,
-      thresholdQty: Number.isFinite(parsedThreshold) ? parsedThreshold : undefined,
       keyword: keyword.trim() || undefined,
       includeUnlinkedSkus,
       page,
@@ -104,25 +99,12 @@ export function BulkReplenishmentModal({
     })
   }
 
-  const handleAutoPickCurrentPage = () => {
-    const beforeCount = Object.keys(selectedMap).length
-    const next = buildAutoReplenishmentSelection(candidates, selectedMap)
-    const addedCount = Object.keys(next).length - beforeCount
-    setSelectedMap(next)
-    if (addedCount > 0) {
-      toast.success(`Đã tự động tick thêm ${addedCount} SKU cần nhập trên trang này.`)
-    } else {
-      toast.info('Không có thêm SKU mới cần tick (các SKU đang về đủ ngưỡng được bỏ qua mặc định).')
-    }
-  }
-
   const handleSelectAllFiltered = async () => {
     try {
       const res = await fetchAllCandidates({
         supplierId: supplierId || undefined,
         categoryId: categoryId || undefined,
         stockCondition,
-        thresholdQty: Number.isFinite(parsedThreshold) ? parsedThreshold : undefined,
         keyword: keyword.trim() || undefined,
         includeUnlinkedSkus,
         page: 1,
@@ -166,7 +148,7 @@ export function BulkReplenishmentModal({
     <ManagementDialog
       title={
         step === 'SELECT'
-          ? 'Chọn hàng loạt sản phẩm nhập kho / hỏi giá NCC'
+          ? 'Chọn hàng để đặt mua'
           : 'Xem trước tin nhắn Zalo hỏi giá NCC'
       }
       onClose={onClose}
@@ -175,7 +157,7 @@ export function BulkReplenishmentModal({
       <div className="space-y-4 p-5 sm:p-6">
         {step === 'SELECT' ? (
           <>
-            <div className="grid grid-cols-1 gap-3 rounded-card border border-aqs-border bg-aqs-surface-subtle/50 p-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 rounded-card border border-aqs-border bg-aqs-surface-subtle/50 p-3.5 sm:grid-cols-2 lg:grid-cols-3">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-aqs-ink-muted">
                   Nhà cung cấp (tuỳ chọn)
@@ -199,28 +181,7 @@ export function BulkReplenishmentModal({
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-aqs-ink-muted">
-                  Loại sản phẩm
-                </label>
-                <select
-                  value={categoryId}
-                  onChange={(e) => {
-                    setCategoryId(e.target.value)
-                    setPage(1)
-                  }}
-                  className="h-9 w-full rounded-control border border-aqs-border bg-aqs-surface px-2.5 text-sm text-aqs-ink"
-                >
-                  <option value="">Tất cả loại SP</option>
-                  {categories.map((c) => (
-                    <option key={c.categoryId} value={c.categoryId}>
-                      {c.categoryName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-aqs-ink-muted">
-                  Điều kiện tồn kho
+                  Trạng thái tồn kho
                 </label>
                 <select
                   value={stockCondition}
@@ -230,59 +191,56 @@ export function BulkReplenishmentModal({
                   }}
                   className="h-9 w-full rounded-control border border-aqs-border bg-aqs-surface px-2.5 text-sm text-aqs-ink"
                 >
-                  <option value="LOW_STOCK">Dưới ngưỡng tối thiểu (Sắp hết)</option>
-                  <option value="OUT_OF_STOCK">Hết hàng (≤ 0)</option>
-                  <option value="BELOW_QTY">Tồn khả dụng &lt; X</option>
-                  <option value="ABOVE_QTY">Tồn khả dụng &gt; X</option>
+                  <option value="LOW_STOCK">Sắp hết hoặc hết hàng</option>
+                  <option value="OUT_OF_STOCK">Hết hàng</option>
                   <option value="ALL">Tất cả</option>
                 </select>
               </div>
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-aqs-ink-muted">
-                  {needsThreshold ? 'Ngưỡng số lượng (X)' : 'Từ khóa SKU / Tên'}
+                  Từ khóa SKU / Tên
                 </label>
-                {needsThreshold ? (
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={thresholdQty}
-                    onChange={(e) => {
-                      setThresholdQty(e.target.value)
-                      setPage(1)
-                    }}
-                    className="h-9 w-full rounded-control border border-aqs-border bg-aqs-surface px-2.5 text-sm text-aqs-ink"
-                    placeholder="Ví dụ: 10"
-                  />
-                ) : (
-                  <input
-                    type="text"
-                    value={keyword}
-                    onChange={(e) => {
-                      setKeyword(e.target.value)
-                      setPage(1)
-                    }}
-                    className="h-9 w-full rounded-control border border-aqs-border bg-aqs-surface px-2.5 text-sm text-aqs-ink"
-                    placeholder="Tìm SKU hoặc tên SP..."
-                  />
-                )}
+                <input
+                  type="text"
+                  value={keyword}
+                  onChange={(e) => {
+                    setKeyword(e.target.value)
+                    setPage(1)
+                  }}
+                  className="h-9 w-full rounded-control border border-aqs-border bg-aqs-surface px-2.5 text-sm text-aqs-ink"
+                  placeholder="Tìm SKU hoặc tên SP..."
+                />
               </div>
 
-              {needsThreshold && (
-                <div className="sm:col-span-2">
-                  <input
-                    type="text"
-                    value={keyword}
+              <details className="rounded-control border border-aqs-border bg-aqs-surface px-3 py-2 sm:col-span-2 lg:col-span-3">
+                <summary className="cursor-pointer text-sm font-semibold text-aqs-ink">
+                  Bộ lọc thêm
+                  {categoryId && (
+                    <span className="ml-2 break-words text-xs font-medium text-aqs-accent-hover">
+                      {categories.find((category) => category.categoryId === categoryId)?.categoryName ?? 'Đang lọc theo danh mục'}
+                    </span>
+                  )}
+                </summary>
+                <label className="mt-3 block max-w-sm text-xs font-semibold text-aqs-ink-muted">
+                  Danh mục sản phẩm
+                  <select
+                    value={categoryId}
                     onChange={(e) => {
-                      setKeyword(e.target.value)
+                      setCategoryId(e.target.value)
                       setPage(1)
                     }}
-                    className="h-9 w-full rounded-control border border-aqs-border bg-aqs-surface px-2.5 text-sm text-aqs-ink"
-                    placeholder="Tìm thêm theo SKU hoặc tên SP..."
-                  />
-                </div>
-              )}
+                    className="mt-1 block h-9 w-full rounded-control border border-aqs-border bg-aqs-surface px-2.5 text-sm text-aqs-ink"
+                  >
+                    <option value="">Tất cả danh mục</option>
+                    {categories.map((c) => (
+                      <option key={c.categoryId} value={c.categoryId}>
+                        {c.categoryName}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </details>
 
               {supplierId && (
                 <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-aqs-ink sm:col-span-2">
@@ -305,19 +263,10 @@ export function BulkReplenishmentModal({
                 <Button
                   variant="secondary"
                   size="sm"
-                  icon={<Sparkles className="h-3.5 w-3.5" />}
-                  onClick={handleAutoPickCurrentPage}
-                  disabled={candidates.length === 0}
-                >
-                  Chọn nhanh trang này (hàng sắp hết)
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
                   onClick={handleSelectAllFiltered}
                   disabled={isSelectingAll}
                 >
-                  {isSelectingAll ? 'Đang tải...' : 'Chọn tất cả theo bộ lọc'}
+                  {isSelectingAll ? 'Đang tải...' : 'Chọn theo bộ lọc'}
                 </Button>
                 {selectedLines.length > 0 && (
                   <Button
