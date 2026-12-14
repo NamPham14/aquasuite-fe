@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ExternalLink, ListChecks, Plus, RotateCcw, Truck, Warehouse } from 'lucide-react'
+import { Download, ExternalLink, ListChecks, Plus, RotateCcw, Truck, Warehouse } from 'lucide-react'
 import {
   ManagementFilterCard,
   ManagementPageHeader,
@@ -34,6 +34,7 @@ import {
 } from '../../features/inventory/components/InventoryDetailDialog'
 import { GoodsReceiptDialog } from '../../features/inventory/components/GoodsReceiptDialog'
 import { BulkReplenishmentModal } from '../../features/purchasing/components/BulkReplenishmentModal'
+import { StockCountExportDialog } from '../../features/inventory'
 import type { InventoryListItem, InventoryStockStatus } from '../../features/inventory/types/inventory.types'
 
 type QuickKpiMode = 'ALL' | 'NEED_ORDER' | 'INCOMING' | 'RESERVED'
@@ -55,7 +56,7 @@ export function InventoryPage() {
   const { user } = useAuth()
   const upperRoles = (user?.roles ?? []).map((r) => r.toUpperCase())
   const isOwner = upperRoles.some((r) => r === 'SHOP_OWNER' || r === 'ROLE_SHOP_OWNER')
-  const canReceiveStock =
+  const canManageStock =
     isOwner || upperRoles.some((r) => r === 'ACCOUNTANT' || r === 'ROLE_ACCOUNTANT')
 
   const {
@@ -72,6 +73,7 @@ export function InventoryPage() {
   } = useInventoryFilters({ page: 1, size: 10 })
 
   const [quickMode, setQuickMode] = useState<QuickKpiMode>('ALL')
+  const [showStockCountExport, setShowStockCountExport] = useState(false)
 
   const { data, isLoading, isFetching, refetch: refetchInventory } = useSearchInventoryQuery(queryParams)
   const rawRows = data?.items ?? []
@@ -353,9 +355,25 @@ export function InventoryPage() {
             >
               Đơn mua hàng (PO)
             </Button>
+            {canManageStock && (
+              <Button icon={<Download />} onClick={() => setShowStockCountExport(true)}>
+                Xuất phiếu kiểm kê
+              </Button>
+            )}
           </div>
         }
       />
+
+      {canManageStock && showStockCountExport && (
+        <StockCountExportDialog
+          filters={{
+            keyword: queryParams.keyword,
+            status: queryParams.status,
+            lowStockOnly: queryParams.lowStockOnly,
+          }}
+          onClose={() => setShowStockCountExport(false)}
+        />
+      )}
 
       {isKpiError && (
         <Notice tone="info" title="Đang chờ làm mới dịch vụ theo dõi đơn nhập trên Backend">
@@ -513,7 +531,7 @@ export function InventoryPage() {
         <InventoryDetailDialog
           item={detailState.item}
           initialTab={detailState.tab}
-          canReceiveStock={canReceiveStock}
+          canReceiveStock={canManageStock}
           onClose={() => setDetailState(null)}
           onOpenReceivePo={(po) => setReceivingPo(po)}
         />
