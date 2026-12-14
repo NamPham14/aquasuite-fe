@@ -23,8 +23,8 @@ export function RevenueReportPage() {
         />
         <Notice tone="warning" title="Không có quyền truy cập báo cáo doanh thu">
           <p>
-            Chỉ tài khoản <strong>Chủ cửa hàng (SHOP_OWNER)</strong> hoặc{' '}
-            <strong>Kế toán (ACCOUNTANT)</strong> mới được xem và xuất báo cáo doanh thu.
+            Chỉ tài khoản <strong>Chủ cửa hàng</strong> hoặc{' '}
+            <strong>Kế toán</strong> mới được xem và xuất báo cáo doanh thu.
           </p>
           <div className="mt-3">
             <Link

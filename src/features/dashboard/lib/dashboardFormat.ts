@@ -20,12 +20,17 @@ export function toIsoDate(date: Date): string {
 }
 
 /** Khoảng ngày của một preset tính đến ngày {@code today}. */
-export function presetRange(preset: Exclude<ReportRangePreset, 'custom'>, today: Date = new Date()): DateRange {
+export function presetRange(preset: Exclude<ReportRangePreset | RevenueRangePreset, 'custom'>, today: Date = new Date()): DateRange {
   const to = toIsoDate(today)
   if (preset === 'today') return { from: to, to }
   if (preset === '7d') {
     const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6)
     return { from: toIsoDate(start), to }
+  }
+  if (preset === 'previousMonth') {
+    const first = new Date(today.getFullYear(), today.getMonth() - 1, 1)
+    const last = new Date(today.getFullYear(), today.getMonth(), 0)
+    return { from: toIsoDate(first), to: toIsoDate(last) }
   }
   if (preset === 'quarter') {
     const quarterStartMonth = Math.floor(today.getMonth() / 3) * 3
@@ -167,4 +172,59 @@ export function cleanQueryParams<T extends object>(params: T): Record<string, st
     }
   }
   return result
+}
+
+export type RevenueRangePreset = DashboardRangePreset | 'previousMonth'
+export type RevenueView = 'sales' | 'invoice'
+
+export function revenueGranularity(range: DateRange): 'DAY' | 'WEEK' | 'MONTH' {
+  const days = rangeDays(range)
+  if (days <= 31) return 'DAY'
+  if (days <= 120) return 'WEEK'
+  return 'MONTH'
+}
+
+export function cashGrowthPercent(current: number, previous: number): number | null {
+  return previous > 0 ? ((current - previous) / previous) * 100 : null
+}
+
+export function resolveRevenueView(queryView: string | null, roles: readonly string[]): RevenueView {
+  if (queryView === 'sales' || queryView === 'invoice') return queryView
+  const normalized = roles.map((role) => role.toUpperCase().replace(/^ROLE_/, ''))
+  return normalized.includes('ACCOUNTANT') && !normalized.includes('SHOP_OWNER') ? 'invoice' : 'sales'
+}
+
+/** Cùng một bước chia ở hai phía của đường 0. */
+export function revenueChartAxis(values: readonly number[]) {
+  const lowest = Math.min(0, ...values)
+  const highest = Math.max(0, ...values)
+  const { step } = niceAxis(highest - lowest)
+  const first = Math.floor(lowest / step)
+  const last = Math.max(first + 1, Math.ceil(highest / step))
+  return {
+    min: first * step,
+    max: last * step,
+    ticks: Array.from({ length: last - first + 1 }, (_, index) => (first + index) * step),
+  }
+}
+
+export const CHANNELS = {
+  COUNTER: 'Tại quầy',
+  ONLINE: 'Trực tuyến',
+  DIRECT_SALES: 'Dự án / Báo giá',
+} as const
+
+export const PERIOD_UNITS = { DAY: 'ngày', WEEK: 'tuần', MONTH: 'tháng' }
+
+export const ITEM_VALUE_NOTE = 'Tính theo giá trị từng mặt hàng, chưa trừ chiết khấu trên cả đơn.'
+
+export function channelLabel(channel: string | null): string {
+  if (!channel) return 'Tất cả kênh'
+  return CHANNELS[channel as keyof typeof CHANNELS] ?? 'Kênh khác'
+}
+
+export function formatRevenueBucket(label: string, start: string, granularity: 'DAY' | 'WEEK' | 'MONTH'): string {
+  if (granularity === 'DAY') return formatDate(start)
+  if (granularity === 'WEEK') return 'Tuần từ ' + formatDate(start)
+  return 'Tháng ' + formatTrendAxisLabel(label, start, granularity)
 }
