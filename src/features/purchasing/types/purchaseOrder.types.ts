@@ -196,3 +196,43 @@ export interface PurchaseOrderRestockPrefillResponse {
   candidateSuppliers: RestockPrefillCandidateSupplier[]
   items: RestockPrefillItem[]
 }
+
+export type StockConditionFilter = 'LOW_STOCK' | 'OUT_OF_STOCK' | 'BELOW_QTY' | 'ABOVE_QTY' | 'ALL'
+
+export interface ReplenishmentCategoryOption {
+  categoryId: string
+  categoryCode: string
+  categoryName: string
+  status: string
+}
+
+export interface ReplenishmentCandidateFilterParams {
+  supplierId?: string
+  categoryId?: string
+  stockCondition?: StockConditionFilter
+  thresholdQty?: number
+  keyword?: string
+  includeUnlinkedSkus?: boolean
+  page?: number
+  size?: number
+}
+
+export interface ReplenishmentCandidate {
+  variantId: string
+  productId: string
+  sku: string
+  variantName: string
+  productName: string
+  categoryId?: string | null
+  categoryName?: string | null
+  unit: string
+  onHandQty: number
+  reservedQty: number
+  availableQty: number
+  minimumQty: number
+  maximumQty?: number | null
+  incomingQty: number
+  suggestedQty: number
+  linkedToSupplier: boolean
+  coveredByIncoming: boolean
+}

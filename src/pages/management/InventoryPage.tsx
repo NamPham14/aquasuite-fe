@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ExternalLink, Plus, RotateCcw, Truck, Warehouse } from 'lucide-react'
+import { ExternalLink, ListChecks, Plus, RotateCcw, Truck, Warehouse } from 'lucide-react'
 import {
   ManagementFilterCard,
   ManagementPageHeader,
@@ -32,6 +32,7 @@ import {
   type InventoryDetailTab,
 } from '../../features/inventory/components/InventoryDetailDialog'
 import { GoodsReceiptDialog } from '../../features/inventory/components/GoodsReceiptDialog'
+import { BulkReplenishmentModal } from '../../features/purchasing/components/BulkReplenishmentModal'
 import type { InventoryListItem, InventoryStockStatus } from '../../features/inventory/types/inventory.types'
 
 type QuickKpiMode = 'ALL' | 'NEED_ORDER' | 'INCOMING' | 'RESERVED'
@@ -122,6 +123,7 @@ export function InventoryPage() {
     purchaseOrderId: string
     poCode: string
   } | null>(null)
+  const [bulkModalOpen, setBulkModalOpen] = useState(false)
 
   const handleSelectKpi = (mode: QuickKpiMode) => {
     setQuickMode(mode)
@@ -326,13 +328,22 @@ export function InventoryPage() {
         breadcrumb="Tồn kho"
         icon={<Warehouse className="h-5 w-5" aria-hidden="true" />}
         actions={
-          <Button
-            variant="secondary"
-            icon={<Truck />}
-            onClick={() => navigate('/app/purchase-orders')}
-          >
-            Đơn mua hàng (PO)
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="primary"
+              icon={<ListChecks />}
+              onClick={() => setBulkModalOpen(true)}
+            >
+              Chọn hàng loạt nhập kho / hỏi giá
+            </Button>
+            <Button
+              variant="secondary"
+              icon={<Truck />}
+              onClick={() => navigate('/app/purchase-orders')}
+            >
+              Đơn mua hàng (PO)
+            </Button>
+          </div>
         }
       />
 
@@ -516,6 +527,13 @@ export function InventoryPage() {
             refetchKpi()
             if (variantIds.length > 0) refetchSummaries()
           }}
+        />
+      )}
+
+      {bulkModalOpen && (
+        <BulkReplenishmentModal
+          isOpen={bulkModalOpen}
+          onClose={() => setBulkModalOpen(false)}
         />
       )}
     </ManagementPageShell>

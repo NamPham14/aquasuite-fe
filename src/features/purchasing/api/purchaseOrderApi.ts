@@ -10,6 +10,9 @@ import type {
   ClosePurchaseOrderRequest,
   LowStockSuggestionResponse,
   PurchaseOrderRestockPrefillResponse,
+  ReplenishmentCandidate,
+  ReplenishmentCandidateFilterParams,
+  ReplenishmentCategoryOption,
   SupplierItemOptionResponse,
   SupplierOptionResponse,
 } from '../types/purchaseOrder.types.ts'
@@ -193,6 +196,46 @@ export const purchaseOrderApi = baseApi.injectEndpoints({
         responseHandler: (response) => response.blob(),
       }),
     }),
+
+    getReplenishmentCategories: builder.query<ReplenishmentCategoryOption[], void>({
+      query: () => '/purchasing/purchase-orders/replenishment-categories',
+      transformResponse: (res: any) => res?.data ?? res ?? [],
+    }),
+
+    getReplenishmentCandidates: builder.query<
+      PageResponse<ReplenishmentCandidate>,
+      ReplenishmentCandidateFilterParams | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams()
+        if (params?.supplierId) qs.append('supplierId', params.supplierId)
+        if (params?.categoryId) qs.append('categoryId', params.categoryId)
+        if (params?.stockCondition) qs.append('stockCondition', params.stockCondition)
+        if (params?.thresholdQty !== undefined && params?.thresholdQty !== null) {
+          qs.append('thresholdQty', String(params.thresholdQty))
+        }
+        if (params?.keyword) qs.append('keyword', params.keyword)
+        if (params?.includeUnlinkedSkus) qs.append('includeUnlinkedSkus', 'true')
+        qs.append('page', String(Math.max(0, (params?.page ?? 1) - 1)))
+        qs.append('size', String(params?.size ?? 20))
+        return `/purchasing/purchase-orders/replenishment-candidates?${qs.toString()}`
+      },
+      transformResponse: (res: any) => {
+        const d = res?.data ?? res ?? {}
+        return {
+          items: d.items ?? [],
+          page: (d.page ?? 0) + 1,
+          size: d.size ?? 20,
+          totalElements: d.totalElements ?? 0,
+          totalPages: d.totalPages ?? 0,
+        }
+      },
+      providesTags: [
+        { type: 'Inventory', id: 'LOW_STOCK' },
+        { type: 'Inventory', id: 'LIST' },
+        { type: 'PurchaseOrder', id: 'LIST' },
+      ],
+    }),
   }),
   overrideExisting: false,
 })
@@ -211,4 +254,7 @@ export const {
   useGetSupplierItemsQuery,
   useGetActiveSuppliersQuery,
   useLazyExportPurchaseOrderPdfQuery,
+  useGetReplenishmentCategoriesQuery,
+  useGetReplenishmentCandidatesQuery,
+  useLazyGetReplenishmentCandidatesQuery,
 } = purchaseOrderApi

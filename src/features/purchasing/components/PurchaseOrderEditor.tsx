@@ -55,6 +55,8 @@ interface PurchaseOrderEditorProps {
   mode: 'create' | 'edit'
   initialData?: PurchaseOrderResponse
   prefillVariantIds?: string[]
+  prefillSupplierId?: string
+  prefillQuantityOverrides?: Record<string, number>
   isSubmitting?: boolean
   onSubmitCreate?: (data: CreatePurchaseOrderRequest) => Promise<void>
   onSubmitEdit?: (data: UpdatePurchaseOrderRequest) => Promise<void>
@@ -64,6 +66,8 @@ export function PurchaseOrderEditor({
   mode,
   initialData,
   prefillVariantIds = [],
+  prefillSupplierId,
+  prefillQuantityOverrides,
   isSubmitting = false,
   onSubmitCreate,
   onSubmitEdit,
@@ -71,7 +75,7 @@ export function PurchaseOrderEditor({
   const navigate = useNavigate()
 
   // Header State - Using real system warehouse WH_MAIN
-  const [supplierId, setSupplierId] = useState(initialData?.supplierId ?? '')
+  const [supplierId, setSupplierId] = useState(initialData?.supplierId ?? prefillSupplierId ?? '')
   const warehouseCode = initialData?.warehouseCode ?? 'WH_MAIN'
   const [expectedDate, setExpectedDate] = useState(initialData?.expectedDate ?? '')
   const [note, setNote] = useState(initialData?.note ?? '')
@@ -116,13 +120,28 @@ export function PurchaseOrderEditor({
       .unwrap()
       .then((data) => {
         if (cancelled) return
-        const prefillRows = buildRestockPrefillRows(data)
+        const resolvedSupplierId = prefillSupplierId || data.preferredSupplierId || ''
+        const prefillRows = buildRestockPrefillRows(data).map((row) => {
+          const overrideQty = prefillQuantityOverrides?.[row.variantId]
+          const resolvedPrice = resolvedSupplierId
+            ? resolveLastSupplyPriceForSupplier(row.supplierOptions, resolvedSupplierId) ??
+              row.unitCost
+            : row.unitCost
+          return {
+            ...row,
+            quantity:
+              overrideQty !== undefined && Number.isFinite(overrideQty) && overrideQty > 0
+                ? overrideQty
+                : row.quantity,
+            unitCost: resolvedPrice,
+          }
+        })
         if (prefillRows.length > 0) {
           setItems(prefillRows)
         }
 
-        if (data.preferredSupplierId) {
-          setSupplierId((current) => current || data.preferredSupplierId || '')
+        if (resolvedSupplierId) {
+          setSupplierId((current) => current || resolvedSupplierId)
           toast.success(
             `Đã tự động điền ${prefillRows.length} sản phẩm và nhà cung cấp gợi ý từ Tồn kho`
           )
@@ -139,7 +158,7 @@ export function PurchaseOrderEditor({
     return () => {
       cancelled = true
     }
-  }, [hasPrefillRequest, prefillKey, prefillVariantIds, triggerRestockPrefill])
+  }, [hasPrefillRequest, prefillKey, prefillQuantityOverrides, prefillSupplierId, prefillVariantIds, triggerRestockPrefill])
 
   const candidateSupplierIds = useMemo(
     () => new Set((prefillData?.candidateSuppliers ?? []).map((c) => c.supplierId)),
