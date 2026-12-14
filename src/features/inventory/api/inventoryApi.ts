@@ -8,6 +8,12 @@ import type {
   UpdateThresholdRequest,
 } from '../types/inventory.types.ts'
 
+type StockCountExportParams = Pick<InventoryFilterParams, 'keyword' | 'status' | 'lowStockOnly'> & {
+  blindCount: boolean
+}
+
+const stockCountWorkbookType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
 /**
  * Chuyển Spring Page JSON ({ content, number, size, totalElements, totalPages })
  * về PageResponse chuẩn của FE ({ items, page 1-based, size, totalElements, totalPages }).
@@ -29,6 +35,30 @@ function toPageResponse<T>(res: any): PageResponse<T> {
  */
 export const inventoryApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    exportStockCount: builder.mutation<{ blobUrl: string; filename: string }, StockCountExportParams>({
+      query: (params) => ({
+        url: '/inventory/stock-counts/export',
+        method: 'GET',
+        params: { ...params, scope: 'FILTERED_INVENTORY' },
+        cache: 'no-store',
+        responseHandler: async (response) => {
+          if (!response.ok) return response.json().catch(() => null)
+          const workbook = await response.blob()
+          if (workbook.type !== stockCountWorkbookType || workbook.size === 0) {
+            throw new Error('Máy chủ không trả về tệp Excel hợp lệ.')
+          }
+          return { workbook, disposition: response.headers.get('Content-Disposition') ?? '' }
+        },
+      }),
+      transformResponse: ({ workbook, disposition }: { workbook: Blob; disposition: string }) => {
+        const filename = /filename="?([\w-]+\.xlsx)"?(?:;|$)/i.exec(disposition)?.[1]
+        return {
+          blobUrl: URL.createObjectURL(workbook),
+          filename: filename ?? 'Phieu_Kiem_Ke_Kho.xlsx',
+        }
+      },
+    }),
+
     /**
      * Tra cứu danh sách tồn kho có phân trang + lọc theo từ khóa, trạng thái, cờ tồn thấp.
      * BE dùng Spring Pageable: page 0-based, sort="field,dir".
@@ -106,6 +136,7 @@ export const inventoryApi = baseApi.injectEndpoints({
 })
 
 export const {
+  useExportStockCountMutation,
   useSearchInventoryQuery,
   useGetLowStockQuery,
   useGetInventoryDetailQuery,
