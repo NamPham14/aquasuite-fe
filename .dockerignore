@@ -1,0 +1,15 @@
+.git
+.github
+node_modules
+dist
+.env
+.env.*
+.agent
+.agents
+.taste-skill
+.idea
+graphify-out
+docs
+personal-docs.local
+samples
+tests
