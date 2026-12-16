@@ -85,7 +85,9 @@ function isPublicCatalogRequest(args: string | FetchArgs): boolean {
   if (method !== 'GET') return false
   return (
     path === '/sales/catalog-items' ||
+    path.startsWith('/sales/catalog-items/') ||
     path === '/catalog/sales-items' ||
+    path.startsWith('/catalog/sales-items/') ||
     path.startsWith('/catalog/storefront/')
   )
 }

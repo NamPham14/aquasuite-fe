@@ -45,7 +45,7 @@ export function useCatalogListState(defaultSortBy = 'code') {
 
   const query: CatalogListParams = {
     page,
-    size: 20,
+    size: 12,
     sortBy,
     direction,
     ...(deferredSearch ? { search: deferredSearch } : {}),

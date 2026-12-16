@@ -1,9 +1,9 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ArrowRight, ArrowUp, RefreshCw, X } from 'lucide-react'
+import { ArrowRight, ArrowUp, ChevronLeft, ChevronRight, RefreshCw, X } from 'lucide-react'
 import { formatVnd } from '../../shared/lib/money.ts'
 import { useAuth } from '../../features/iam/hooks/useAuth.ts'
-import { useGetSalesCatalogItemsQuery } from '../../features/sales/api/salesCatalogApi.ts'
+import { useGetSalesCatalogPageQuery } from '../../features/sales/api/salesCatalogApi.ts'
 import type { CatalogItemOption } from '../../features/sales/types/salesCatalog.types.ts'
 import { useCustomerCart } from '../../features/sales/hooks/useCustomerCart.ts'
 import { StorefrontHeroBanner } from '../../features/sales/components/StorefrontHeroBanner.tsx'
@@ -28,6 +28,8 @@ export function CustomerHomePage() {
   const [priceFilter, setPriceFilter] = useState<PriceRangeFilter>('ALL')
   const [inStockOnly, setInStockOnly] = useState(false)
   const [sortBy, setSortBy] = useState<StorefrontSortOption>('RECOMMENDED')
+  const [productPage, setProductPage] = useState(1)
+  const [comboPage, setComboPage] = useState(1)
   const [showScrollTop, setShowScrollTop] = useState(false)
   const [failedComboImages, setFailedComboImages] = useState<Record<string, boolean>>({})
 
@@ -49,12 +51,31 @@ export function CustomerHomePage() {
   }, [location.hash])
 
   const {
-    data: apiCatalogItems = [],
+    data: productPageData,
     isLoading: isLoadingCatalog,
     isFetching: isFetchingCatalog,
     isError: isCatalogError,
     refetch: refetchCatalog,
-  } = useGetSalesCatalogItemsQuery()
+  } = useGetSalesCatalogPageQuery({
+    tab: 'PRODUCT',
+    keyword: deferredSearchTerm || undefined,
+    brand: selectedBrand,
+    category: selectedCategory,
+    priceRange: priceFilter,
+    inStockOnly,
+    sortBy,
+    page: productPage,
+    size: 12,
+  })
+
+  const {
+    data: comboPageData,
+    refetch: refetchCombos,
+  } = useGetSalesCatalogPageQuery({
+    tab: 'COMBO',
+    page: comboPage,
+    size: 12,
+  })
 
   const {
     items: cartItems,
@@ -72,103 +93,17 @@ export function CustomerHomePage() {
     return map
   }, [cartItems])
 
-  // Danh sách sản phẩm đơn lẻ (100% dữ liệu live từ API Backend)
-  const regularProducts: CatalogItemOption[] = useMemo(() => {
-    return apiCatalogItems.filter((item) => !item.isCombo)
-  }, [apiCatalogItems])
+  const filteredProducts: CatalogItemOption[] = productPageData?.items ?? []
+  const totalRegularCount = productPageData?.totalRegularCount ?? 0
+  const totalFilteredElements = productPageData?.totalElements ?? 0
+  const totalProductPages = productPageData?.totalPages ?? 0
+  const featuredSpotlightProducts: CatalogItemOption[] = productPageData?.featuredItems ?? []
+  const categories = productPageData?.categories ?? []
+  const brands = productPageData?.brands ?? []
 
-  // Sản phẩm tiêu điểm hiển thị trên Hero Banner
-  const featuredSpotlightProducts = useMemo(() => {
-    const inStock = regularProducts.filter((item) => item.availableStock > 0)
-    return (inStock.length > 0 ? inStock : regularProducts).slice(0, 4)
-  }, [regularProducts])
-
-  // Danh sách các gói Combo giải pháp phòng tắm (100% từ API Backend)
-  const comboPackages: CatalogItemOption[] = useMemo(() => {
-    return apiCatalogItems.filter((item) => item.isCombo)
-  }, [apiCatalogItems])
-
-  const categories = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const item of regularProducts) {
-      if (item.category) {
-        counts.set(item.category, (counts.get(item.category) ?? 0) + 1)
-      }
-    }
-    return Array.from(counts.entries()).map(([name, count]) => ({ name, count }))
-  }, [regularProducts])
-
-  const brands = useMemo(() => {
-    const set = new Set<string>()
-    for (const item of regularProducts) {
-      if (item.brand) set.add(item.brand)
-    }
-    return Array.from(set)
-  }, [regularProducts])
-
-  const filteredProducts = useMemo(() => {
-    const query = deferredSearchTerm.trim().toLowerCase()
-
-    const matches = regularProducts.filter((item) => {
-      if (selectedCategory !== 'ALL' && item.category !== selectedCategory) {
-        return false
-      }
-      if (selectedBrand !== 'ALL' && item.brand !== selectedBrand) {
-        return false
-      }
-      if (inStockOnly && item.availableStock <= 0) {
-        return false
-      }
-      if (priceFilter === 'UNDER_1M' && item.sellingPrice >= 1_000_000) {
-        return false
-      }
-      if (
-        priceFilter === 'FROM_1M_TO_10M' &&
-        (item.sellingPrice < 1_000_000 || item.sellingPrice > 10_000_000)
-      ) {
-        return false
-      }
-      if (priceFilter === 'OVER_10M' && item.sellingPrice <= 10_000_000) {
-        return false
-      }
-      if (!query) return true
-
-      const specText = item.specifications
-        ? Object.values(item.specifications)
-            .map((v) => String(v))
-            .join(' ')
-            .toLowerCase()
-        : ''
-
-      return (
-        item.name.toLowerCase().includes(query) ||
-        item.sku.toLowerCase().includes(query) ||
-        item.brand.toLowerCase().includes(query) ||
-        item.category.toLowerCase().includes(query) ||
-        (item.description?.toLowerCase().includes(query) ?? false) ||
-        specText.includes(query)
-      )
-    })
-
-    if (sortBy === 'PRICE_ASC') {
-      return [...matches].sort((a, b) => a.sellingPrice - b.sellingPrice)
-    }
-    if (sortBy === 'PRICE_DESC') {
-      return [...matches].sort((a, b) => b.sellingPrice - a.sellingPrice)
-    }
-    if (sortBy === 'NAME_ASC') {
-      return [...matches].sort((a, b) => a.name.localeCompare(b.name, 'vi'))
-    }
-    return matches
-  }, [
-    regularProducts,
-    deferredSearchTerm,
-    selectedCategory,
-    selectedBrand,
-    inStockOnly,
-    priceFilter,
-    sortBy,
-  ])
+  const comboPackages: CatalogItemOption[] = comboPageData?.items ?? []
+  const totalComboCount = comboPageData?.totalComboCount ?? productPageData?.totalComboCount ?? 0
+  const totalComboPages = comboPageData?.totalPages ?? 0
 
   const hasActiveFilters =
     searchTerm.trim() !== '' ||
@@ -185,6 +120,7 @@ export function CustomerHomePage() {
     setPriceFilter('ALL')
     setInStockOnly(false)
     setSortBy('RECOMMENDED')
+    setProductPage(1)
   }
 
   const handleSelectCollectionCategory = (category: string) => {
@@ -192,6 +128,12 @@ export function CustomerHomePage() {
       c.name.toLowerCase().includes(category.toLowerCase()),
     )
     setSelectedCategory(matched ? matched.name : 'ALL')
+    setProductPage(1)
+  }
+
+  const handleSyncCatalog = () => {
+    void refetchCatalog()
+    void refetchCombos()
   }
 
   const handleAddVariantToCart = async (
@@ -207,9 +149,15 @@ export function CustomerHomePage() {
       {/* Tầng 1: Full-Bleed Architectural Hero */}
       <StorefrontHeroBanner
         searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        onSelectQuickKeyword={(kw) => setSearchTerm(kw)}
-        totalCatalogCount={regularProducts.length}
+        onSearchChange={(val) => {
+          setSearchTerm(val)
+          setProductPage(1)
+        }}
+        onSelectQuickKeyword={(kw) => {
+          setSearchTerm(kw)
+          setProductPage(1)
+        }}
+        totalCatalogCount={totalRegularCount}
         featuredItems={featuredSpotlightProducts}
       />
 
@@ -219,8 +167,8 @@ export function CustomerHomePage() {
         username={user?.username}
         totalCartItems={totalCartItems}
         cartSubtotal={cartSubtotal}
-        totalCatalogCount={regularProducts.length}
-        comboCount={comboPackages.length}
+        totalCatalogCount={totalRegularCount}
+        comboCount={totalComboCount}
         onSelectCollectionCategory={handleSelectCollectionCategory}
       />
 
@@ -243,11 +191,11 @@ export function CustomerHomePage() {
           <div className="flex items-center gap-4 text-xs text-[#6B6760]">
             <span className="tabular-nums">
               Hiển thị <strong className="text-[#171614]">{filteredProducts.length}</strong> /{' '}
-              {regularProducts.length} sản phẩm
+              {totalFilteredElements} sản phẩm
             </span>
             <button
               type="button"
-              onClick={() => void refetchCatalog()}
+              onClick={handleSyncCatalog}
               disabled={isFetchingCatalog}
               className="inline-flex items-center gap-1.5 text-xs font-medium text-[#171614] border-b border-[#D6D2C9] pb-0.5 hover:border-[#171614] disabled:opacity-50 cursor-pointer transition-colors"
             >
@@ -271,15 +219,37 @@ export function CustomerHomePage() {
               type="button"
               role="tab"
               aria-selected={selectedCategory === 'ALL'}
-              onClick={() => setSelectedCategory('ALL')}
+              onClick={() => {
+                setSelectedCategory('ALL')
+                setProductPage(1)
+              }}
               className={`pb-1.5 text-xs tracking-[0.04em] whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                 selectedCategory === 'ALL'
                   ? 'border-[#171614] text-[#171614] font-semibold'
                   : 'border-transparent text-[#78736A] hover:text-[#171614]'
               }`}
             >
-              Tất cả ({regularProducts.length})
+              Tất cả ({totalRegularCount})
             </button>
+            {categories.map((cat) => (
+              <button
+                key={cat.name}
+                type="button"
+                role="tab"
+                aria-selected={selectedCategory === cat.name}
+                onClick={() => {
+                  setSelectedCategory(cat.name)
+                  setProductPage(1)
+                }}
+                className={`pb-1.5 text-xs tracking-[0.04em] whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
+                  selectedCategory === cat.name
+                    ? 'border-[#171614] text-[#171614] font-semibold'
+                    : 'border-transparent text-[#78736A] hover:text-[#171614]'
+                }`}
+              >
+                {cat.name} ({cat.count})
+              </button>
+            ))}
           </div>
 
           <div className="pt-3 border-t border-[#F0EDE6] flex flex-wrap items-center justify-between gap-4 text-xs">
@@ -289,7 +259,10 @@ export function CustomerHomePage() {
                 <select
                   aria-label="Lọc theo thương hiệu"
                   value={selectedBrand}
-                  onChange={(e) => setSelectedBrand(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedBrand(e.target.value)
+                    setProductPage(1)
+                  }}
                   className="bg-transparent border-b border-[#D6D2C9] py-1 pr-2 text-xs font-medium text-[#171614] focus:border-[#171614] focus:outline-none cursor-pointer"
                 >
                   <option value="ALL">Tất cả</option>
@@ -306,7 +279,10 @@ export function CustomerHomePage() {
                 <select
                   aria-label="Lọc theo mức giá"
                   value={priceFilter}
-                  onChange={(e) => setPriceFilter(e.target.value as PriceRangeFilter)}
+                  onChange={(e) => {
+                    setPriceFilter(e.target.value as PriceRangeFilter)
+                    setProductPage(1)
+                  }}
                   className="bg-transparent border-b border-[#D6D2C9] py-1 pr-2 text-xs font-medium text-[#171614] focus:border-[#171614] focus:outline-none cursor-pointer"
                 >
                   <option value="ALL">Mọi mức giá</option>
@@ -320,7 +296,10 @@ export function CustomerHomePage() {
                 <input
                   type="checkbox"
                   checked={inStockOnly}
-                  onChange={(e) => setInStockOnly(e.target.checked)}
+                  onChange={(e) => {
+                    setInStockOnly(e.target.checked)
+                    setProductPage(1)
+                  }}
                   className="accent-[#171614]"
                 />
                 <span>Chỉ hiện sẵn hàng</span>
@@ -329,7 +308,10 @@ export function CustomerHomePage() {
               {searchTerm.trim() !== '' && (
                 <button
                   type="button"
-                  onClick={() => setSearchTerm('')}
+                  onClick={() => {
+                    setSearchTerm('')
+                    setProductPage(1)
+                  }}
                   className="inline-flex items-center gap-1 bg-[#F0EDE6] px-2.5 py-1 text-[11px] font-medium text-[#171614] hover:bg-[#E6E2DA] cursor-pointer transition-colors"
                 >
                   <span>Tìm: &ldquo;{searchTerm.trim()}&rdquo;</span>
@@ -353,7 +335,10 @@ export function CustomerHomePage() {
               <select
                 aria-label="Sắp xếp sản phẩm"
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as StorefrontSortOption)}
+                onChange={(e) => {
+                  setSortBy(e.target.value as StorefrontSortOption)
+                  setProductPage(1)
+                }}
                 className="bg-transparent border-b border-[#D6D2C9] py-1 pr-2 text-xs font-medium text-[#171614] focus:border-[#171614] focus:outline-none cursor-pointer"
               >
                 <option value="RECOMMENDED">Đề xuất</option>
@@ -415,19 +400,59 @@ export function CustomerHomePage() {
             </button>
           </div>
         ) : (
-          /* Lookbook 4-Column Product Grid */
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
-            {filteredProducts.map((item, idx) => (
-              <StorefrontProductCard
-                key={item.variantId}
-                item={item}
-                quantityInCart={quantitiesByVariant[item.variantId] ?? 0}
-                isAdding={Boolean(pendingVariantIds[item.variantId])}
-                animationIndex={idx}
-                onAddToCart={handleAddVariantToCart}
-              />
-            ))}
-          </div>
+          /* Lookbook 4-Column Product Grid + Server Pagination (12 / page) */
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-6 gap-y-10">
+              {filteredProducts.map((item, idx) => (
+                <StorefrontProductCard
+                  key={item.variantId}
+                  item={item}
+                  quantityInCart={quantitiesByVariant[item.variantId] ?? 0}
+                  isAdding={Boolean(pendingVariantIds[item.variantId])}
+                  animationIndex={idx}
+                  onAddToCart={handleAddVariantToCart}
+                />
+              ))}
+            </div>
+
+            {totalProductPages > 1 && (
+              <nav
+                aria-label="Phân trang danh mục sản phẩm"
+                className="pt-8 border-t border-[#E6E2DA] flex flex-wrap items-center justify-between gap-4 text-xs"
+              >
+                <span className="text-[#6B6760] tabular-nums">
+                  Trang <strong className="text-[#171614]">{productPage}</strong> /{' '}
+                  {totalProductPages} ({totalFilteredElements} sản phẩm)
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={productPage <= 1 || isFetchingCatalog}
+                    onClick={() => {
+                      setProductPage((p) => Math.max(1, p - 1))
+                      document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    }}
+                    className="inline-flex items-center gap-1 border border-[#D6D2C9] bg-white px-3.5 py-2 text-[11px] uppercase tracking-[0.12em] font-semibold text-[#171614] hover:border-[#171614] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Trang trước</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={productPage >= totalProductPages || isFetchingCatalog}
+                    onClick={() => {
+                      setProductPage((p) => Math.min(totalProductPages, p + 1))
+                      document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    }}
+                    className="inline-flex items-center gap-1 border border-[#D6D2C9] bg-white px-3.5 py-2 text-[11px] uppercase tracking-[0.12em] font-semibold text-[#171614] hover:border-[#171614] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  >
+                    <span>Trang sau</span>
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </nav>
+            )}
+          </>
         )}
       </section>
 
@@ -551,6 +576,34 @@ export function CustomerHomePage() {
                 )
               })}
             </div>
+
+            {totalComboPages > 1 && (
+              <div className="pt-6 border-t border-white/12 flex flex-wrap items-center justify-between gap-4 text-xs text-[#A8A39A]">
+                <span className="tabular-nums">
+                  Trang <strong className="text-white">{comboPage}</strong> / {totalComboPages} ({totalComboCount} combo)
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={comboPage <= 1}
+                    onClick={() => setComboPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex items-center gap-1 border border-white/25 px-3.5 py-2 text-[11px] uppercase tracking-[0.12em] font-semibold text-white hover:bg-white hover:text-[#171614] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Trang trước</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={comboPage >= totalComboPages}
+                    onClick={() => setComboPage((p) => Math.min(totalComboPages, p + 1))}
+                    className="inline-flex items-center gap-1 border border-white/25 px-3.5 py-2 text-[11px] uppercase tracking-[0.12em] font-semibold text-white hover:bg-white hover:text-[#171614] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  >
+                    <span>Trang sau</span>
+                    <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </section>
       )}

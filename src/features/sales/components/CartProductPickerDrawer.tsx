@@ -1,7 +1,7 @@
-import { useState, useMemo } from 'react'
+import { useDeferredValue, useState } from 'react'
 import { X, Search, Plus, Check, RefreshCw } from 'lucide-react'
 import { formatVnd } from '../../../shared/lib/money.ts'
-import { useGetSalesCatalogItemsQuery } from '../api/salesCatalogApi.ts'
+import { useGetSalesCatalogPageQuery } from '../api/salesCatalogApi.ts'
 import type { CatalogItemOption } from '../types/salesCatalog.types.ts'
 
 interface CartProductPickerDrawerProps {
@@ -24,43 +24,32 @@ export function CartProductPickerDrawer({
   isAdding,
 }: CartProductPickerDrawerProps) {
   const [searchTerm, setSearchTerm] = useState('')
+  const deferredSearchTerm = useDeferredValue(searchTerm)
   const [selectedBrand, setSelectedBrand] = useState('ALL')
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'SINGLE' | 'COMBO'>('ALL')
+  const [page, setPage] = useState(1)
   const [quantities, setQuantities] = useState<Record<string, number>>({})
 
   const {
-    data: apiCatalogItems = [],
+    data: catalogPage,
     isLoading,
     isError,
     refetch,
-  } = useGetSalesCatalogItemsQuery(undefined, {
-    skip: !isOpen,
-  })
+  } = useGetSalesCatalogPageQuery(
+    {
+      tab: typeFilter === 'SINGLE' ? 'PRODUCT' : typeFilter === 'COMBO' ? 'COMBO' : 'ALL',
+      keyword: deferredSearchTerm || undefined,
+      brand: selectedBrand,
+      page,
+      size: 12,
+    },
+    { skip: !isOpen },
+  )
 
-  const catalogItems: CatalogItemOption[] = apiCatalogItems
-
-  const brands = useMemo(() => {
-    const set = new Set<string>()
-    catalogItems.forEach((item) => {
-      if (item.brand) set.add(item.brand)
-    })
-    return ['ALL', ...Array.from(set)]
-  }, [catalogItems])
-
-  const filteredItems = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase()
-    return catalogItems.filter((item) => {
-      if (typeFilter === 'SINGLE' && item.isCombo) return false
-      if (typeFilter === 'COMBO' && !item.isCombo) return false
-      if (selectedBrand !== 'ALL' && item.brand !== selectedBrand) return false
-      if (!q) return true
-      return (
-        item.name.toLowerCase().includes(q) ||
-        item.sku.toLowerCase().includes(q) ||
-        item.category.toLowerCase().includes(q)
-      )
-    })
-  }, [catalogItems, searchTerm, selectedBrand, typeFilter])
+  const filteredItems: CatalogItemOption[] = catalogPage?.items ?? []
+  const brands = ['ALL', ...(catalogPage?.brands ?? [])]
+  const totalPages = catalogPage?.totalPages ?? 0
+  const totalElements = catalogPage?.totalElements ?? 0
 
   if (!isOpen) return null
 
@@ -108,7 +97,10 @@ export function CartProductPickerDrawer({
             <input
               type="text"
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value)
+                setPage(1)
+              }}
               placeholder="Tìm tên sản phẩm, mã SKU (VD: TOTO, INAX, sen cây...)"
               className="w-full pl-10 pr-4 h-10 text-xs bg-[#FAF9F6] border border-[#D6D1C7] text-[#171614] placeholder:text-[#8C867C] focus:outline-none focus:border-[#171614]"
             />
@@ -125,7 +117,10 @@ export function CartProductPickerDrawer({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setTypeFilter(tab.id)}
+                onClick={() => {
+                  setTypeFilter(tab.id)
+                  setPage(1)
+                }}
                 className={`px-3 py-1 text-[11px] uppercase tracking-[0.12em] font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
                   typeFilter === tab.id
                     ? 'border-[#8C6D46] bg-[#8C6D46] text-white'
@@ -142,7 +137,10 @@ export function CartProductPickerDrawer({
               <button
                 key={brand}
                 type="button"
-                onClick={() => setSelectedBrand(brand)}
+                onClick={() => {
+                  setSelectedBrand(brand)
+                  setPage(1)
+                }}
                 className={`px-3 py-1 text-[11px] uppercase tracking-[0.12em] font-medium whitespace-nowrap border transition-colors cursor-pointer ${
                   selectedBrand === brand
                     ? 'border-[#171614] bg-[#171614] text-[#FAF9F6]'
@@ -261,10 +259,33 @@ export function CartProductPickerDrawer({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-[#E6E2DA] bg-white flex items-center justify-between">
+        <div className="px-6 py-4 border-t border-[#E6E2DA] bg-white flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-[#78736A] tabular-nums">
-            Hiển thị <strong className="text-[#171614]">{filteredItems.length}</strong> biến thể sản phẩm
+            Hiển thị <strong className="text-[#171614]">{filteredItems.length}</strong> / {totalElements} mục
           </span>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="px-3 py-1.5 border border-[#D6D1C7] bg-white hover:border-[#171614] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              >
+                Trước
+              </button>
+              <span className="tabular-nums text-[#57534E]">
+                {page} / {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="px-3 py-1.5 border border-[#D6D1C7] bg-white hover:border-[#171614] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              >
+                Sau
+              </button>
+            </div>
+          )}
           <button
             type="button"
             onClick={onClose}

@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect } from 'react'
+import { useState, useMemo, useRef, useEffect, useDeferredValue } from 'react'
 import {
   X,
   Search,
@@ -11,7 +11,7 @@ import {
   Eye,
 } from 'lucide-react'
 import type { CatalogItemOption } from '../data/catalogProducts.data'
-import { useGetSalesCatalogItemsQuery } from '../api/salesCatalogApi'
+import { useGetSalesCatalogPageQuery } from '../api/salesCatalogApi'
 import { ProductDetailModal } from './ProductDetailModal'
 
 function removeVietnameseTones(str: string): string {
@@ -40,7 +40,9 @@ export function ProductSelectionDrawer({
 }: ProductSelectionDrawerProps) {
   const [activeTab, setActiveTab] = useState<'product' | 'combo'>(initialTab)
   const [searchTerm, setSearchTerm] = useState('')
+  const deferredSearchTerm = useDeferredValue(searchTerm)
   const [selectedBrand, setSelectedBrand] = useState('Tất cả')
+  const [page, setPage] = useState(1)
 
   // State cho Searchable Brand Dropdown
   const [brandDropdownOpen, setBrandDropdownOpen] = useState(false)
@@ -91,30 +93,27 @@ export function ProductSelectionDrawer({
   const formatMoney = (val: number) =>
     new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val)
 
-  const { data: apiCatalogItems, isLoading, isError, refetch } = useGetSalesCatalogItemsQuery(undefined, {
-    skip: !isOpen,
-    refetchOnMountOrArgChange: true,
-  })
+  const { data: catalogPage, isLoading, isError, refetch } = useGetSalesCatalogPageQuery(
+    {
+      tab: activeTab === 'product' ? 'PRODUCT' : 'COMBO',
+      keyword: deferredSearchTerm || undefined,
+      brand: selectedBrand,
+      page,
+      size: 12,
+    },
+    {
+      skip: !isOpen,
+      refetchOnMountOrArgChange: true,
+    },
+  )
 
-  // Toàn bộ dữ liệu sản phẩm & combo lấy 100% từ Database API
-  const catalogSource = useMemo<CatalogItemOption[]>(() => {
-    const list = Array.isArray(apiCatalogItems) ? apiCatalogItems : (apiCatalogItems as any)?.data
-    if (list && Array.isArray(list)) {
-      return list
-    }
-    return []
-  }, [apiCatalogItems])
+  const filteredList = catalogPage?.items ?? []
+  const totalPages = catalogPage?.totalPages ?? 0
+  const totalElements = catalogPage?.totalElements ?? 0
 
-  // Trích xuất danh sách hãng động từ dữ liệu thực tế trong Database
   const availableBrands = useMemo(() => {
-    const brandsSet = new Set<string>()
-    catalogSource.forEach((item) => {
-      if (item.brand && item.brand.trim()) {
-        brandsSet.add(item.brand.trim())
-      }
-    })
-    return ['Tất cả', ...Array.from(brandsSet).sort()]
-  }, [catalogSource])
+    return ['Tất cả', ...(catalogPage?.brands ?? [])]
+  }, [catalogPage?.brands])
 
   // Danh sách hãng lọc theo ô tìm kiếm trong dropdown
   const filteredBrands = useMemo(() => {
@@ -122,32 +121,6 @@ export function ProductSelectionDrawer({
     const term = removeVietnameseTones(brandSearchTerm.trim())
     return availableBrands.filter((b) => removeVietnameseTones(b).includes(term))
   }, [availableBrands, brandSearchTerm])
-
-  // Lọc sản phẩm & combo theo tab, hãng và từ khóa không dấu
-  const filteredList = useMemo(() => {
-    return catalogSource.filter((item) => {
-      if (activeTab === 'product' && item.isCombo) return false
-      if (activeTab === 'combo' && !item.isCombo) return false
-
-      if (selectedBrand !== 'Tất cả') {
-        const itemBrand = removeVietnameseTones(item.brand || '')
-        const targetBrand = removeVietnameseTones(selectedBrand)
-        if (itemBrand !== targetBrand && !itemBrand.includes(targetBrand) && !targetBrand.includes(itemBrand)) {
-          return false
-        }
-      }
-
-      if (searchTerm.trim()) {
-        const query = removeVietnameseTones(searchTerm.trim())
-        const target = removeVietnameseTones(
-          `${item.name} ${item.sku} ${item.brand || ''} ${item.category || ''} ${item.description || ''} ${(item.components || []).join(' ')}`
-        )
-        if (!target.includes(query)) return false
-      }
-
-      return true
-    })
-  }, [catalogSource, activeTab, selectedBrand, searchTerm])
 
   if (!isOpen) return null
 
@@ -189,6 +162,7 @@ export function ProductSelectionDrawer({
                   onClick={() => {
                     setActiveTab('product')
                     if (selectedBrand === 'AQUA-COMBO') setSelectedBrand('Tất cả')
+                    setPage(1)
                   }}
                   className={`flex items-center justify-center gap-1.5 py-1.5 rounded transition text-xs ${
                     activeTab === 'product'
@@ -204,6 +178,7 @@ export function ProductSelectionDrawer({
                   onClick={() => {
                     setActiveTab('combo')
                     setSelectedBrand('Tất cả')
+                    setPage(1)
                   }}
                   className={`flex items-center justify-center gap-1.5 py-1.5 rounded transition text-xs ${
                     activeTab === 'combo'
@@ -230,13 +205,19 @@ export function ProductSelectionDrawer({
                       : 'Tìm gói combo dự án...'
                   }
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value)
+                    setPage(1)
+                  }}
                   className="w-full pl-8 pr-7 py-1.5 text-xs rounded border border-slate-200 focus:outline-none focus:border-slate-400 transition"
                 />
                 {searchTerm && (
                   <button
                     type="button"
-                    onClick={() => setSearchTerm('')}
+                    onClick={() => {
+                      setSearchTerm('')
+                      setPage(1)
+                    }}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                   >
                     <X className="w-3 h-3" />
@@ -291,6 +272,7 @@ export function ProductSelectionDrawer({
                             onClick={() => {
                               setSelectedBrand(brand)
                               setBrandDropdownOpen(false)
+                              setPage(1)
                             }}
                             className={`w-full flex items-center justify-between px-2 py-1 rounded text-left text-xs transition ${
                               selectedBrand === brand
@@ -431,10 +413,33 @@ export function ProductSelectionDrawer({
             </div>
 
             {/* Footer */}
-            <div className="px-4 py-2.5 border-t border-slate-200 bg-white flex items-center justify-between text-xs">
-              <span className="text-slate-400 text-[11px]">
-                {filteredList.length} sản phẩm khả dụng
+            <div className="px-4 py-2.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-slate-400 text-[11px] tabular-nums">
+                {filteredList.length} / {totalElements} mục
               </span>
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="px-2 py-1 rounded border border-slate-200 bg-white text-slate-700 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    Trước
+                  </button>
+                  <span className="tabular-nums text-[11px] text-slate-600">
+                    {page}/{totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="px-2 py-1 rounded border border-slate-200 bg-white text-slate-700 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    Sau
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={onClose}

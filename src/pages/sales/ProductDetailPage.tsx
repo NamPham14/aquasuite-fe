@@ -21,7 +21,7 @@ import {
 import { toast } from 'sonner'
 import { formatVnd } from '../../shared/lib/money.ts'
 import { useAuth } from '../../features/iam/hooks/useAuth.ts'
-import { useGetSalesCatalogItemsQuery } from '../../features/sales/api/salesCatalogApi.ts'
+import { useGetSalesCatalogItemDetailQuery } from '../../features/sales/api/salesCatalogApi.ts'
 import type { CatalogItemOption } from '../../features/sales/types/salesCatalog.types.ts'
 import { useCustomerCart } from '../../features/sales/hooks/useCustomerCart.ts'
 import { StorefrontProductCard } from '../../features/sales/components/StorefrontProductCard.tsx'
@@ -54,32 +54,25 @@ export function ProductDetailPage() {
     setActiveComponentIdx(null)
   }
 
+  const decodedIdOrSku = variantId ? decodeURIComponent(variantId) : ''
   const {
-    data: apiCatalogItems = [],
+    data: catalogDetail,
     isLoading: isLoadingCatalog,
     isError: isCatalogError,
     refetch: refetchCatalog,
-  } = useGetSalesCatalogItemsQuery()
+  } = useGetSalesCatalogItemDetailQuery(decodedIdOrSku, {
+    skip: !decodedIdOrSku,
+  })
 
   const { items: cartItems, pendingVariantIds, handleAddItem } =
     useCustomerCart(isAuthenticated)
 
-  const allCatalogItems: CatalogItemOption[] = apiCatalogItems
-
-  const product = useMemo(() => {
-    if (!variantId) return undefined
-    const decoded = decodeURIComponent(variantId)
-    return (
-      allCatalogItems.find((item) => item.variantId === decoded) ??
-      allCatalogItems.find(
-        (item) => item.sku.toLowerCase() === decoded.toLowerCase(),
-      )
-    )
-  }, [allCatalogItems, variantId])
+  const product = catalogDetail?.item
+  const componentItems: CatalogItemOption[] = catalogDetail?.componentItems ?? []
 
   const parsedComponents = useMemo(
-    () => parseComboComponents(product?.components, allCatalogItems),
-    [allCatalogItems, product?.components],
+    () => parseComboComponents(product?.components, componentItems),
+    [componentItems, product?.components],
   )
 
   const quantitiesByVariant = useMemo(() => {
@@ -90,20 +83,7 @@ export function ProductDetailPage() {
     return map
   }, [cartItems])
 
-  const relatedProducts = useMemo(() => {
-    if (!product) return []
-    const others = allCatalogItems.filter(
-      (item) => item.variantId !== product.variantId && !item.isCombo,
-    )
-    const sameCategory = others.filter((item) => item.category === product.category)
-    const sameBrand = others.filter(
-      (item) => item.category !== product.category && item.brand === product.brand,
-    )
-    const fallback = others.filter(
-      (item) => item.category !== product.category && item.brand !== product.brand,
-    )
-    return [...sameCategory, ...sameBrand, ...fallback].slice(0, 4)
-  }, [allCatalogItems, product])
+  const relatedProducts: CatalogItemOption[] = catalogDetail?.relatedItems ?? []
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' })

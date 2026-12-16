@@ -12,7 +12,7 @@ type SessionStore = { auth: { sessionGeneration: number } }
 /** Owns server filters, fresh details, confirmations and write uncertainty; pages only compose UI. */
 export function useBundleManagement() {
   const store = useStore<SessionStore>()
-  const [filters, setFilters] = useState<BundleListParams>({ page: 0, size: 20 })
+  const [filters, setFilters] = useState<BundleListParams>({ page: 0, size: 12 })
   const list = useGetBundlesQuery(filters)
   const [load] = useLazyGetBundleQuery()
   const [create] = useCreateBundleMutation()

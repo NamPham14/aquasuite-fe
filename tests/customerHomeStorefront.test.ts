@@ -46,7 +46,7 @@ test('Customer Storefront Homepage — CustomerHomePage and StorefrontProductCar
     new URL('../src/pages/sales/CustomerHomePage.tsx', import.meta.url),
     'utf8',
   )
-  assert.ok(homeSource.includes('useGetSalesCatalogItemsQuery'))
+  assert.ok(homeSource.includes('useGetSalesCatalogPageQuery'))
   assert.ok(homeSource.includes('useCustomerCart'))
   assert.ok(homeSource.includes('StorefrontHeroBanner'))
   assert.ok(homeSource.includes('StorefrontQuickAccessStrip'))

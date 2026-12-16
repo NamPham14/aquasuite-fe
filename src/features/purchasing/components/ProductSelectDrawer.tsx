@@ -13,6 +13,8 @@ interface ProductSelectDrawerProps {
   onSelectItem: (item: SupplierItemOptionResponse) => void
 }
 
+const DRAWER_PAGE_SIZE = 12
+
 export function ProductSelectDrawer({
   isOpen,
   supplierId,
@@ -23,6 +25,7 @@ export function ProductSelectDrawer({
 }: ProductSelectDrawerProps) {
   const [showAll, setShowAll] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
+  const [page, setPage] = useState(1)
 
   // Khóa cuộn trang nền khi mở drawer
   useEffect(() => {
@@ -51,6 +54,13 @@ export function ProductSelectDrawer({
         it.unit.toLowerCase().includes(lower)
     )
   }, [items, searchTerm])
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / DRAWER_PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const pagedItems = useMemo(() => {
+    const start = (safePage - 1) * DRAWER_PAGE_SIZE
+    return filteredItems.slice(start, start + DRAWER_PAGE_SIZE)
+  }, [filteredItems, safePage])
 
   if (!isOpen) return null
 
@@ -89,7 +99,10 @@ export function ProductSelectDrawer({
             <input
               type="text"
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value)
+                setPage(1)
+              }}
               placeholder="Tìm theo mã SKU, tên sản phẩm..."
               className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-transparent placeholder:text-slate-400"
               autoFocus
@@ -101,7 +114,10 @@ export function ProductSelectDrawer({
               <input
                 type="checkbox"
                 checked={showAll}
-                onChange={(e) => setShowAll(e.target.checked)}
+                onChange={(e) => {
+                  setShowAll(e.target.checked)
+                  setPage(1)
+                }}
                 className="w-4 h-4 rounded text-sky-600 border-slate-300 focus:ring-sky-500 cursor-pointer"
               />
               <span>Hiển thị toàn bộ sản phẩm trong kho (không chỉ riêng NCC này)</span>
@@ -138,7 +154,7 @@ export function ProductSelectDrawer({
               )}
             </div>
           ) : (
-            filteredItems.map((item) => {
+            pagedItems.map((item) => {
               const isSelected = selectedVariantIds.includes(item.variantId)
               return (
                 <div
@@ -199,7 +215,32 @@ export function ProductSelectDrawer({
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-200 bg-slate-50 flex justify-end">
+        <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+          {totalPages > 1 ? (
+            <div className="flex items-center gap-2 text-xs text-slate-600">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="px-2.5 py-1.5 border border-slate-300 bg-white rounded-md disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              >
+                Trang trước
+              </button>
+              <span className="tabular-nums">
+                {safePage}/{totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="px-2.5 py-1.5 border border-slate-300 bg-white rounded-md disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+              >
+                Trang sau
+              </button>
+            </div>
+          ) : (
+            <span className="text-xs text-slate-500">{filteredItems.length} sản phẩm</span>
+          )}
           <button
             type="button"
             onClick={onClose}

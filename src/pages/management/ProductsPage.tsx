@@ -91,7 +91,7 @@ export function ProductsPage() {
   // Queries
   const { data, isLoading, isFetching, isError, error, refetch } = useGetProductsQuery({
     page,
-    size: 20,
+    size: 12,
     keyword: deferredSearch || undefined,
     categoryId: categoryId || undefined,
     brandId: brandId || undefined,

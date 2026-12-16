@@ -66,8 +66,8 @@ test('Toàn bộ luồng khách hàng không còn sử dụng mock CATALOG_PRODU
   const pdpSrc = readFileSync(new URL('../src/pages/sales/ProductDetailPage.tsx', import.meta.url), 'utf8')
   const hookSrc = readFileSync(new URL('../src/features/sales/hooks/useCustomerCart.ts', import.meta.url), 'utf8')
 
-  assert.ok(homeSrc.includes('useGetSalesCatalogItemsQuery()'))
-  assert.ok(pdpSrc.includes('useGetSalesCatalogItemsQuery()'))
+  assert.ok(homeSrc.includes('useGetSalesCatalogPageQuery'))
+  assert.ok(pdpSrc.includes('useGetSalesCatalogItemDetailQuery'))
   assert.ok(hookSrc.includes('useGetSalesCatalogItemsQuery'))
 })
 

@@ -57,7 +57,7 @@ export function BulkReplenishmentModal({
       keyword: keyword.trim() || undefined,
       includeUnlinkedSkus,
       page,
-      size: 20,
+      size: 12,
     },
     { skip: !isOpen },
   )
