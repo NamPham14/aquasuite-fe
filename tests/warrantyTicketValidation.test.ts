@@ -8,8 +8,14 @@ import {
 const VALID_UUID = 'a0000000-0000-0000-0000-000000000001'
 
 test('createWarrantyTicketSchema: chấp thuận dữ liệu hợp lệ', () => {
+  // Local calendar date (the schema compares against local midnight); toISOString() would
+  // give yesterday's UTC date between 00:00 and 07:00 in Vietnam.
   const today = new Date()
-  const todayStr = today.toISOString().split('T')[0]
+  const todayStr = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, '0'),
+    String(today.getDate()).padStart(2, '0'),
+  ].join('-')
 
   const parsed = createWarrantyTicketSchema.safeParse({
     warrantyRecordId: VALID_UUID,

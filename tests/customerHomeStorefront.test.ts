@@ -34,11 +34,15 @@ test('Customer Storefront Homepage — SalesLayout and CustomerLoginPage connect
   assert.ok(profileSource.includes('/profile/warranties'))
   assert.ok(profileSource.includes('/profile/warranty-tickets'))
 
-  const customerLoginSource = readFileSync(
-    new URL('../src/pages/auth/CustomerLoginPage.tsx', import.meta.url),
+  // Customer and staff share /login; LoginForm sends customer roles to /storefront.
+  const loginFormSource = readFileSync(
+    new URL('../src/features/iam/components/LoginForm.tsx', import.meta.url),
     'utf8',
   )
-  assert.ok(customerLoginSource.includes('successPath="/storefront"'))
+  assert.ok(loginFormSource.includes("isCustomerRole(result.user?.roles) ? '/storefront'"))
+
+  const routerSource = readFileSync(new URL('../src/app/router.tsx', import.meta.url), 'utf8')
+  assert.ok(routerSource.includes("{ path: '/login-customer', element: <Navigate to=\"/login\" replace /> }"))
 })
 
 test('Customer Storefront Homepage — CustomerHomePage and StorefrontProductCard link directly to dedicated ProductDetailPage', () => {

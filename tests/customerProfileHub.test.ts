@@ -124,15 +124,18 @@ test('profileApi and onlineCheckoutApi call expected REST endpoints for customer
   assert.ok(requests.some((r) => r.url.endsWith('/sales/online-orders') && r.method === 'GET'))
 })
 
-test('CustomerProfilePage renders all 5 management sections for customer account CRUD', () => {
+test('CustomerProfilePage renders all management sections for customer account CRUD', () => {
   const source = readFileSync(
     new URL('../src/pages/customer/CustomerProfilePage.tsx', import.meta.url),
     'utf8',
   )
   assert.ok(source.includes('Thông tin & SĐT'))
-  assert.ok(source.includes('Đổi mật khẩu'))
-  assert.ok(source.includes('Sổ địa chỉ'))
-  assert.ok(source.includes('Lịch sử đơn hàng'))
+  assert.ok(source.includes('Đơn hàng của tôi'))
+  assert.ok(source.includes('Quá trình giao hàng'))
+  assert.ok(source.includes('Công nợ & Hóa đơn'))
+  assert.ok(source.includes('Báo giá dự án'))
   assert.ok(source.includes('Bảo hành & Hỗ trợ'))
+  assert.ok(source.includes('Sổ địa chỉ'))
+  assert.ok(source.includes('Đổi mật khẩu'))
 })
 

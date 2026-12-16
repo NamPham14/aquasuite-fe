@@ -29,8 +29,8 @@ test('LoginForm and PublicOnlyRoute redirect customers to /storefront and guard 
   assert.ok(managementLayoutSource.includes('to="/storefront"'))
 })
 
-test('customer page reuses email login and keeps registration link', () => {
-  const source = readFileSync(new URL('../src/pages/auth/CustomerLoginPage.tsx', import.meta.url), 'utf8')
+test('shared login page reuses email login and keeps customer registration link', () => {
+  const source = readFileSync(new URL('../src/pages/auth/LoginPage.tsx', import.meta.url), 'utf8')
   assert.ok(source.includes('<LoginForm'))
   assert.ok(source.includes('to="/register-customer"'))
   assert.equal(source.includes('CustomerLoginForm'), false)
