@@ -11,7 +11,7 @@ const { Provider } = await import('react-redux')
 const { MemoryRouter } = await import('react-router-dom')
 const { PurchaseOrderCreatePage } = await import('../src/pages/management/PurchaseOrderCreatePage.tsx')
 
-test('inventory selection must be assigned before posting a single merged draft', async t => {
+test('partial purchase requires consent and can be completed by assigning the remaining SKU', async t => {
   const dom = new JSDOM('<main></main>', { url: 'http://localhost' })
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true })
   const { createRoot } = await import('react-dom/client')
@@ -49,7 +49,15 @@ test('inventory selection must be assigned before posting a single merged draft'
     await act(async () => { await new Promise(r => setTimeout(r, 10)) })
   }
   const submit = document.querySelector<HTMLButtonElement>('button[type=submit]')!
-  assert.ok(submit.disabled)
+  assert.equal(submit.disabled, false)
+  dom.window.HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  dom.window.HTMLDialogElement.prototype.close = function () { this.open = false }
+  Object.assign(globalThis, { HTMLElement: dom.window.HTMLElement })
+  await act(async () => submit.click())
+  assert.ok(document.querySelector('dialog')?.textContent?.includes('1 SKU chưa phân bổ'))
+  assert.equal(body, undefined)
+  const next = [...document.querySelectorAll('dialog button')].find(b => b.textContent === 'Phân bổ tiếp')!
+  await act(async () => next.click())
   const select = document.querySelector('select')!
   await act(async () => {
     select.value = 'a'

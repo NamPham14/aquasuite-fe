@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { assignSupplier, draftLines, groupLines } from '../src/features/purchasing/lib/restockBatch.ts'
+import { formatPrice, parsePrice, assignSupplier, draftLines, groupLines } from '../src/features/purchasing/lib/restockBatch.ts'
 
 const line = (variantId: string) => ({
   quantity: 5,
@@ -30,4 +30,12 @@ test('moving a line preserves entered quantity, replaces price and merges suppli
   assert.equal(rows[0].unitCost, 20)
   assert.equal(groupLines(rows).size, 2)
   assert.equal(assignSupplier(rows[0], 'new').unitCost, null)
+})
+
+test('Vietnamese price input preserves decimals, empty and zero', () => {
+  assert.equal(formatPrice(1000000), '1.000.000')
+  assert.equal(parsePrice('1.347.774,14'), 1347774.14)
+  assert.equal(parsePrice('0'), 0)
+  assert.equal(parsePrice(''), null)
+  assert.ok(Number.isNaN(parsePrice('100.50')))
 })
