@@ -84,7 +84,7 @@ export interface PnlDrilldownItemResponse {
   description?: string | null
 }
 
-export type DebtAgingType = 'AR' | 'AP'
+export type DebtAgingType = 'AR'
 
 export interface DebtAgingPartnerRowResponse {
   partnerId: string
@@ -180,7 +180,7 @@ export interface InventoryValuationQueryParams {
   keyword?: string
 }
 
-export type FinancialReportExportType = 'REVENUE' | 'PNL' | 'AR_AGING' | 'AP_AGING' | 'INVENTORY'
+export type FinancialReportExportType = 'REVENUE' | 'PNL' | 'AR_AGING' | 'INVENTORY'
 
 export interface FinancialReportExportParams {
   type: FinancialReportExportType

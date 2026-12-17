@@ -1806,8 +1806,7 @@ function OriginalReceiptModal({
           <div>
             <h3 className="text-base font-bold text-slate-900">Xem phiếu thu gốc</h3>
             <p className="mt-1 text-[13px] text-slate-600">
-              Bản gốc của phiếu thu đúng như lúc ghi nhận khoản thu, trình bày theo Mẫu số 01-TT
-              (Thông tư 133/2016/TT-BTC) — chỉ để xem, không sửa được.
+              Bản gốc của phiếu thu đúng như lúc ghi nhận khoản thu, trình bày theo Thông tư 133/2016/TT-BTC — chỉ để xem, không sửa được.
             </p>
           </div>
           <button
@@ -1838,7 +1837,7 @@ function OriginalReceiptModal({
               </div>
             </div>
             <div className="text-center">
-              <div className="text-base font-bold">Mẫu số 01 - TT</div>
+              <div className="text-base font-bold">Phiếu thu</div>
               <div className="text-[13.5px] italic">
                 (Ban hành theo Thông tư số 133/2016/TT-BTC
                 <br />
@@ -1919,7 +1918,7 @@ function OriginalReceiptModal({
 
         <div className="mt-2.5 text-xs text-slate-600">
           Nguồn ghi nhận: {paymentSourceLabel(receipt.paymentMethod)} · Phương thức thu:{' '}
-          {paymentMethodLabel(receipt.paymentMethod)} · Trạng thái: VERIFIED · Thời điểm:{' '}
+          {paymentMethodLabel(receipt.paymentMethod)} · Trạng thái: Đã xác minh · Thời điểm:{' '}
           {formatDateTime(receipt.receivedAt)}
         </div>
         <div className="mt-2.5 rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600">
@@ -1930,7 +1929,7 @@ function OriginalReceiptModal({
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <button type="button" onClick={onOpenOfficialPrint} className={secondaryBtn}>
             <Printer className="h-3.5 w-3.5" />
-            In Mẫu 01-TT (TT99 / TT133)
+            In Phiếu thu (Thông tư 133/2016)
           </button>
           <button type="button" onClick={onClose} className={secondaryBtn}>
             Đóng

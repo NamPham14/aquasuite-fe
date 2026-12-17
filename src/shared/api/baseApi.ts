@@ -29,8 +29,6 @@ export const baseApi = createApi({
     'PaymentVerification',
     'CashAccount',
     'PaymentVoucher',
-    'SupplierPayable',
-    'SupplierInvoice',
     'AccountingDashboard',
     'FinancialReport',
     'EInvoiceCompliance',

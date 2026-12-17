@@ -8,8 +8,6 @@ export type AccountingBucketCode =
   | 'PENDING_VOUCHER_APPROVAL'
   | 'APPROVED_VOUCHER_AWAITING_PAY'
   | 'CUSTOMER_REFUND_PENDING'
-  | 'THREE_WAY_MISMATCH'
-  | 'AP_DUE_OR_OVERDUE'
   | 'BANK_TRANSFER_VERIFICATION'
   | 'UNALLOCATED_RECEIPTS_AND_EINVOICE'
 
@@ -32,9 +30,6 @@ export interface AccountingDashboardOverviewResponse {
   lowBalanceAccountCount: number
   totalReceivablesAr: number
   overdueReceivablesAr: number
-  totalPayablesAp: number
-  overduePayablesAp: number
-  dueSoonPayablesAp: number
   periodGrossRevenue: number
   periodNetRevenue: number
   periodOperatingExpense: number
@@ -45,7 +40,6 @@ export interface AccountingDashboardOverviewResponse {
   unreconciledBankTransferCount: number
   unallocatedReceiptCount: number
   pendingVoucherApprovalCount: number
-  mismatchedSupplierInvoiceCount: number
   pendingRefundCount: number
   alerts: SmartAccountingAlertItem[]
 }

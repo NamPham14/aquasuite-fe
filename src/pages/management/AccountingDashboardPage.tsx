@@ -10,7 +10,6 @@ import {
   FileSpreadsheet,
   HandCoins,
   Landmark,
-  ReceiptText,
   RefreshCw,
   ShieldCheck,
   TrendingUp,
@@ -192,7 +191,6 @@ export function AccountingDashboardPage() {
     ? overview.unreconciledBankTransferCount +
       overview.unallocatedReceiptCount +
       overview.pendingVoucherApprovalCount +
-      overview.mismatchedSupplierInvoiceCount +
       overview.pendingRefundCount
     : 0
 
@@ -227,7 +225,7 @@ export function AccountingDashboardPage() {
         group="Kế toán & Tài chính"
         breadcrumb="Tổng quan Kế toán"
         title="Bảng điều khiển Kế toán"
-        description="Giám sát số dư quỹ tiền mặt & ngân hàng, công nợ phải thu (AR) / phải trả (AP), kết quả kinh doanh tạm tính và dòng tiền thực tế."
+        description="Giám sát số dư quỹ tiền mặt & ngân hàng, công nợ khách hàng, kết quả kinh doanh tạm tính và dòng tiền thực tế."
         actions={
           <>
             <Button
@@ -323,7 +321,7 @@ export function AccountingDashboardPage() {
               to="/app/payment-allocations"
               className="inline-flex items-center gap-1.5 rounded-chip border border-aqs-border bg-aqs-surface-subtle px-2.5 py-1 text-xs font-semibold text-aqs-ink transition-colors hover:border-aqs-accent hover:text-aqs-accent"
             >
-              2. Phân bổ &amp; 01-TT
+              2. Phân bổ &amp; Phiếu thu
             </Link>
           </>
         )}
@@ -334,22 +332,16 @@ export function AccountingDashboardPage() {
           3. Phiếu chi &amp; Sổ quỹ
         </Link>
         <Link
-          to="/app/accounts-payable"
-          className="inline-flex items-center gap-1.5 rounded-chip border border-aqs-border bg-aqs-surface-subtle px-2.5 py-1 text-xs font-semibold text-aqs-ink transition-colors hover:border-aqs-accent hover:text-aqs-accent"
-        >
-          4. Công nợ NCC &amp; 3-Way
-        </Link>
-        <Link
           to="/app/invoices"
           className="inline-flex items-center gap-1.5 rounded-chip border border-aqs-border bg-aqs-surface-subtle px-2.5 py-1 text-xs font-semibold text-aqs-ink transition-colors hover:border-aqs-accent hover:text-aqs-accent"
         >
-          5. Hóa đơn &amp; HĐĐT
+          4. Hóa đơn &amp; HĐĐT
         </Link>
         <Link
           to="/app/financial-reports"
           className="inline-flex items-center gap-1.5 rounded-chip border border-aqs-border bg-aqs-surface-subtle px-2.5 py-1 text-xs font-semibold text-aqs-ink transition-colors hover:border-aqs-accent hover:text-aqs-accent"
         >
-          6. Báo cáo B02-DNN
+          5. Báo cáo tài chính
         </Link>
       </section>
 
@@ -357,7 +349,7 @@ export function AccountingDashboardPage() {
       <ManagementFilterCard
         headingId={filterHeadingId}
         title="Kỳ phân tích & phạm vi quỹ"
-        description="Số liệu Doanh thu, Chi phí và Lợi nhuận tạm tính được đồng bộ trực tiếp với Báo cáo B02-DNN."
+        description="Số liệu Doanh thu, Chi phí và Lợi nhuận tạm tính được đồng bộ trực tiếp với Báo cáo kết quả kinh doanh."
         hasActiveFilters={hasCustomFilters}
         onReset={handleResetFilters}
         summaryChips={
@@ -475,7 +467,7 @@ export function AccountingDashboardPage() {
         />
       ) : (
         <>
-          {/* 8 KPI Cards */}
+          {/* 7 KPI Cards */}
           <section aria-label="Chỉ số tài chính cốt lõi" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
             <KpiCard
               label="Tiền mặt quỹ"
@@ -504,7 +496,7 @@ export function AccountingDashboardPage() {
               }
             />
             <KpiCard
-              label="Phải thu khách hàng (AR)"
+              label="Phải thu khách hàng"
               value={overview?.totalReceivablesAr}
               loading={overviewQuery.isLoading}
               tone={overview && overview.overdueReceivablesAr > 0 ? 'warning' : 'neutral'}
@@ -512,19 +504,7 @@ export function AccountingDashboardPage() {
               subtitle={
                 overview
                   ? `Quá hạn: ${formatVnd(overview.overdueReceivablesAr)}`
-                  : 'Đang đồng bộ tuổi nợ AR...'
-              }
-            />
-            <KpiCard
-              label="Phải trả NCC (AP)"
-              value={overview?.totalPayablesAp}
-              loading={overviewQuery.isLoading}
-              tone={overview && overview.overduePayablesAp > 0 ? 'danger' : 'neutral'}
-              icon={<ReceiptText className="h-4 w-4 text-aqs-danger" aria-hidden="true" />}
-              subtitle={
-                overview
-                  ? `Quá hạn: ${formatVnd(overview.overduePayablesAp)} · Sắp hạn 7d: ${formatVnd(overview.dueSoonPayablesAp)}`
-                  : 'Đang đồng bộ tuổi nợ AP...'
+                  : 'Đang đồng bộ công nợ khách hàng...'
               }
             />
             <KpiCard
@@ -544,7 +524,7 @@ export function AccountingDashboardPage() {
               value={overview?.periodOperatingExpense}
               loading={overviewQuery.isLoading}
               icon={<AlertTriangle className="h-4 w-4 text-aqs-warning" aria-hidden="true" />}
-              subtitle="Phiếu chi PAID hạch toán P&L"
+              subtitle="Từ các phiếu chi tính vào chi phí"
             />
             <KpiCard
               label="Lợi nhuận tạm tính"
@@ -558,7 +538,7 @@ export function AccountingDashboardPage() {
                   : 'neutral'
               }
               icon={<TrendingUp className="h-4 w-4 text-aqs-accent" aria-hidden="true" />}
-              subtitle="Trước thuế TNDN (B02-DNN)"
+              subtitle="Chưa trừ thuế thu nhập"
             />
           </section>
 
@@ -762,7 +742,7 @@ export function AccountingDashboardPage() {
               <ManagementPanel
                 headingId={alertsHeadingId}
                 title="Cảnh báo thông minh"
-                description="Tự động phát hiện rủi ro tồn quỹ, nợ quá hạn, lệch 3 chiều và chứng từ tồn đọng."
+                description="Tự động phát hiện rủi ro tồn quỹ, nợ quá hạn và chứng từ tồn đọng."
                 refreshing={isBusy}
               >
                 <div className="divide-y divide-aqs-divider">
@@ -847,13 +827,6 @@ export function AccountingDashboardPage() {
                     loading={overviewQuery.isLoading}
                     to="/app/payment-vouchers"
                     tone="warning"
-                  />
-                  <ReconcileRow
-                    label="Hóa đơn NCC lệch đối chiếu 3 chiều"
-                    count={overview?.mismatchedSupplierInvoiceCount ?? 0}
-                    loading={overviewQuery.isLoading}
-                    to="/app/accounts-payable"
-                    tone="danger"
                   />
                   <ReconcileRow
                     label="Hoàn tiền khách hàng chờ lập phiếu chi"

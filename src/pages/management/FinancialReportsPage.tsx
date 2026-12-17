@@ -2,7 +2,6 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   BarChart3,
-  Building2,
   CalendarRange,
   Download,
   ExternalLink,
@@ -13,7 +12,6 @@ import {
   Package,
   RefreshCw,
   Scale,
-  Users,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '../../features/iam/hooks/useAuth'
@@ -28,7 +26,6 @@ import {
 } from '../../features/finance/api/financialReportApi'
 import type {
   DebtAgingPartnerRowResponse,
-  DebtAgingType,
   FinancialReportExportParams,
   InventoryValuationRowResponse,
   PnlDrilldownItemResponse,
@@ -115,7 +112,7 @@ function formatVnDate(iso?: string | null): string {
 function drilldownDocTypeMeta(docType: string): { label: string; tone: StatusTone } {
   const upper = (docType || '').toUpperCase()
   if (upper === 'SALES_ORDER') return { label: 'Đơn bán hàng', tone: 'accent' }
-  if (upper === 'PAYMENT_VOUCHER') return { label: 'Phiếu chi P&L', tone: 'warning' }
+  if (upper === 'PAYMENT_VOUCHER') return { label: 'Phiếu chi phí', tone: 'warning' }
   if (upper === 'SUPPLIER_DISCOUNT' || upper === 'AP_DISCOUNT') {
     return { label: 'Chiết khấu NCC', tone: 'positive' }
   }
@@ -205,7 +202,6 @@ export function FinancialReportsPage() {
   const [drilldownLine, setDrilldownLine] = useState<PnlLineItemResponse | null>(null)
 
   // Tab 3 aging
-  const [agingType, setAgingType] = useState<DebtAgingType>('AR')
   const [asOfDate, setAsOfDate] = useState<string>(getTodayIso)
 
   // Tab 4 inventory
@@ -252,7 +248,7 @@ export function FinancialReportsPage() {
 
   const agingQuery = useGetDebtAgingReportQuery(
     {
-      type: agingType,
+      type: 'AR',
       asOfDate: asOfDate || undefined,
     },
     { skip: !canView || activeTab !== 'aging' },
@@ -312,16 +308,16 @@ export function FinancialReportsPage() {
           from: fromDate || undefined,
           to: toDate || undefined,
         },
-        baseName: `bao-cao-ket-qua-hdkd-b02-dnn-${fromDate || 'all'}-${toDate || 'now'}`,
+        baseName: `bao-cao-ket-qua-kinh-doanh-${fromDate || 'all'}-${toDate || 'now'}`,
       }
     }
     if (activeTab === 'aging') {
       return {
         params: {
-          type: agingType === 'AP' ? 'AP_AGING' : 'AR_AGING',
+          type: 'AR_AGING',
           asOfDate: asOfDate || undefined,
         },
-        baseName: `bao-cao-tuoi-no-${agingType.toLowerCase()}-${asOfDate || getTodayIso()}`,
+        baseName: `bao-cao-tuoi-no-khach-hang-${asOfDate || getTodayIso()}`,
       }
     }
     return {
@@ -449,7 +445,7 @@ export function FinancialReportsPage() {
   const pnlColumns: ManagementTableColumn<PnlLineItemResponse>[] = [
     {
       key: 'lineName',
-      header: 'Chỉ tiêu (Mẫu B02-DNN)',
+      header: 'Chỉ tiêu',
       cellClassName: 'whitespace-normal',
       headerClassName: 'min-w-[260px]',
       cell: (row) => {
@@ -610,20 +606,16 @@ export function FinancialReportsPage() {
   const agingColumns: ManagementTableColumn<DebtAgingPartnerRowResponse>[] = [
     {
       key: 'partner',
-      header: agingType === 'AR' ? 'Khách hàng' : 'Nhà cung cấp',
+      header: 'Khách hàng',
       cell: (row) => (
         <div className="flex flex-col gap-0.5">
-          {agingType === 'AR' ? (
-            <Link
-              to={`/app/customer-debts/${row.partnerId}`}
-              className="inline-flex items-center gap-1 font-semibold text-aqs-accent hover:text-aqs-accent-hover hover:underline"
-            >
-              {row.partnerName}
-              <ExternalLink className="h-3 w-3" aria-hidden="true" />
-            </Link>
-          ) : (
-            <span className="font-semibold text-aqs-ink">{row.partnerName}</span>
-          )}
+          <Link
+            to={`/app/customer-debts/${row.partnerId}`}
+            className="inline-flex items-center gap-1 font-semibold text-aqs-accent hover:text-aqs-accent-hover hover:underline"
+          >
+            {row.partnerName}
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </Link>
           <div className="flex items-center gap-2 text-[11px] text-aqs-ink-faint">
             {row.partnerCode && <span className="font-mono">{row.partnerCode}</span>}
             {row.phone && <span>{row.phone}</span>}
@@ -798,7 +790,7 @@ export function FinancialReportsPage() {
     <ManagementPageShell>
       <ManagementPageHeader
         title="Báo cáo Tài chính & Quản trị"
-        description="Phân tích doanh thu đa chiều, Báo cáo Kết quả hoạt động kinh doanh (Mẫu B02-DNN), Tuổi nợ AR/AP và Định giá tồn kho theo thời gian thực."
+        description="Phân tích doanh thu đa chiều, Báo cáo Kết quả hoạt động kinh doanh, Tuổi nợ khách hàng và Định giá tồn kho theo thời gian thực."
         breadcrumb="Báo cáo tài chính"
         group="Tài chính & Công nợ"
         actions={
@@ -845,8 +837,8 @@ export function FinancialReportsPage() {
         {(
           [
             { id: 'revenue', label: 'Báo cáo Doanh thu đa chiều', icon: <BarChart3 className="h-4 w-4" /> },
-            { id: 'pnl', label: 'Kết quả HĐKD (Mẫu B02-DNN)', icon: <FileText className="h-4 w-4" /> },
-            { id: 'aging', label: 'Báo cáo Tuổi nợ (AR / AP)', icon: <Scale className="h-4 w-4" /> },
+            { id: 'pnl', label: 'Kết quả kinh doanh', icon: <FileText className="h-4 w-4" /> },
+            { id: 'aging', label: 'Báo cáo Tuổi nợ', icon: <Scale className="h-4 w-4" /> },
             { id: 'inventory', label: 'Định giá Tồn kho', icon: <Package className="h-4 w-4" /> },
           ] as const
         ).map((tab) => {
@@ -876,7 +868,7 @@ export function FinancialReportsPage() {
         <ManagementFilterCard
           headingId={filterHeadingId}
           title="Tham số kỳ báo cáo"
-          description="Chọn khoảng thời gian phát sinh đơn hàng (PROCESSING / COMPLETED) và chứng từ hạch toán."
+          description="Chọn khoảng thời gian phát sinh đơn hàng và chứng từ chi phí."
           hasActiveFilters={
             fromDate !== getDefaultMonthStart() ||
             toDate !== getTodayIso() ||
@@ -963,50 +955,16 @@ export function FinancialReportsPage() {
         <ManagementFilterCard
           headingId={filterHeadingId}
           title="Tham số Phân tích Tuổi nợ"
-          description="Chọn loại công nợ (Phải thu Khách hàng AR hoặc Phải trả Nhà cung cấp AP) và ngày chốt số dư."
-          hasActiveFilters={agingType !== 'AR' || asOfDate !== getTodayIso()}
+          description="Chọn ngày chốt số dư công nợ phải thu khách hàng."
+          hasActiveFilters={asOfDate !== getTodayIso()}
           onReset={() => {
-            setAgingType('AR')
             setAsOfDate(getTodayIso())
           }}
         >
           <ManagementFilterBar>
-            <div className="min-w-[280px]">
-              <span className="mb-1.5 block text-xs font-semibold leading-none text-aqs-ink-muted">
-                Loại công nợ
-              </span>
-              <div className="inline-flex rounded-control border border-aqs-border bg-aqs-surface-subtle p-1">
-                <button
-                  type="button"
-                  aria-pressed={agingType === 'AR'}
-                  onClick={() => setAgingType('AR')}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-control px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    agingType === 'AR'
-                      ? 'bg-aqs-accent text-white'
-                      : 'text-aqs-ink-muted hover:text-aqs-ink'
-                  }`}
-                >
-                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                  Phải thu khách hàng (AR)
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={agingType === 'AP'}
-                  onClick={() => setAgingType('AP')}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-control px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    agingType === 'AP'
-                      ? 'bg-aqs-accent text-white'
-                      : 'text-aqs-ink-muted hover:text-aqs-ink'
-                  }`}
-                >
-                  <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Phải trả Nhà cung cấp (AP)
-                </button>
-              </div>
-            </div>
             <div className="min-w-[180px]">
               <label htmlFor="report-aging-asof" className="mb-1.5 block text-xs font-semibold leading-none text-aqs-ink-muted">
-                Tính đến ngày (As-of Date)
+                Tính đến ngày
               </label>
               <input
                 id="report-aging-asof"
@@ -1024,7 +982,7 @@ export function FinancialReportsPage() {
         <ManagementFilterCard
           headingId={filterHeadingId}
           title="Lọc Định giá Tồn kho"
-          description="Tính tổng giá trị tồn kho theo công thức Số lượng tồn thực tế (onHandQty) × Giá vốn bình quân (costPrice)."
+          description="Tính tổng giá trị tồn kho theo công thức Số lượng tồn thực tế × Giá vốn bình quân."
           hasActiveFilters={Boolean(warehouseCodeInput.trim() || inventoryKeywordInput.trim())}
           onReset={() => {
             setWarehouseCodeInput('')
@@ -1188,7 +1146,7 @@ export function FinancialReportsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-aqs-border bg-aqs-surface px-4 py-3">
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge tone="accent">
-                Mẫu số {pnlData?.formCode || 'B02-DNN'} — Thông tư 99/2025/TT-BTC & 133/2016/TT-BTC
+                Thông tư 133/2016/TT-BTC
               </StatusBadge>
               {pnlData && (
                 <span className="text-xs text-aqs-ink-muted">
@@ -1201,12 +1159,12 @@ export function FinancialReportsPage() {
               )}
             </div>
             {pnlData && (
-              <CodeChip tone="neutral">Biên LN trước thuế: {formatPercent(pnlData.netProfitMarginPercent)}</CodeChip>
+              <CodeChip tone="neutral">Tỷ suất lợi nhuận: {formatPercent(pnlData.netProfitMarginPercent)}</CodeChip>
             )}
           </div>
 
           {pnlData?.taxNote && (
-            <Notice tone="warning" title="Ghi chú tuân thủ kế toán (Thuế TNDN)">
+            <Notice tone="warning" title="Lưu ý về số liệu lợi nhuận">
               {pnlData.taxNote}
             </Notice>
           )}
@@ -1231,9 +1189,9 @@ export function FinancialReportsPage() {
               loading={pnlQuery.isLoading}
             />
             <KpiMetricCard
-              label="Lợi nhuận kế toán trước thuế (Mã 50)"
+              label="Lợi nhuận tạm tính (Mã 50)"
               value={pnlData ? formatVnd(num(pnlData.profitBeforeTax)) : '—'}
-              subValue={pnlData ? `Biên LN: ${formatPercent(pnlData.netProfitMarginPercent)}` : undefined}
+              subValue={pnlData ? `Tỷ suất LN: ${formatPercent(pnlData.netProfitMarginPercent)}` : undefined}
               tone={pnlData && num(pnlData.profitBeforeTax) < 0 ? 'danger' : 'positive'}
               loading={pnlQuery.isLoading}
             />
@@ -1241,8 +1199,8 @@ export function FinancialReportsPage() {
 
           <ManagementPanel
             headingId={pnlTableId}
-            title={pnlData?.reportTitle || 'BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH (MẪU B02-DNN)'}
-            description="Nhấn nút Drill-down tại các dòng chỉ tiêu 01, 02, 11, 21, 24 để tra cứu danh sách chứng từ nguồn cấu thành số liệu."
+            title={pnlData?.reportTitle || 'BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH'}
+            description="Nhấn nút Xem chi tiết tại các dòng chỉ tiêu 01, 02, 11, 21, 24 để tra cứu danh sách chứng từ nguồn cấu thành số liệu."
             refreshing={pnlQuery.isFetching && !pnlQuery.isLoading}
             busy={pnlQuery.isLoading}
           >
@@ -1251,7 +1209,7 @@ export function FinancialReportsPage() {
             ) : pnlQuery.isError ? (
               <div className="p-5">
                 <ErrorState
-                  sectionLabel="Báo cáo P&L (B02-DNN)"
+                  sectionLabel="Kết quả kinh doanh"
                   title="Không thể tải Báo cáo Kết quả hoạt động kinh doanh"
                   message={normalizeApiError(pnlQuery.error).message}
                   onRetry={() => void pnlQuery.refetch()}
@@ -1260,7 +1218,7 @@ export function FinancialReportsPage() {
             ) : pnlLines.length === 0 ? (
               <div className="p-5">
                 <EmptyState
-                  title="Chưa có dữ liệu báo cáo P&L"
+                  title="Chưa có dữ liệu báo cáo kết quả kinh doanh"
                   description="Không phát sinh số liệu trong kỳ báo cáo đã chọn."
                 />
               </div>
@@ -1312,7 +1270,7 @@ export function FinancialReportsPage() {
               loading={agingQuery.isLoading}
             />
             <KpiMetricCard
-              label={agingType === 'AR' ? 'Tổng phải thu (AR)' : 'Tổng phải trả (AP)'}
+              label="Tổng phải thu khách hàng"
               value={agingData ? formatVnd(num(agingData.grandTotalRemaining)) : '—'}
               subValue={
                 agingData
@@ -1326,11 +1284,7 @@ export function FinancialReportsPage() {
 
           <ManagementPanel
             headingId={agingTableId}
-            title={
-              agingType === 'AR'
-                ? 'Chi tiết Tuổi nợ Phải thu Khách hàng (AR)'
-                : 'Chi tiết Tuổi nợ Phải trả Nhà cung cấp (AP)'
-            }
+            title="Chi tiết Tuổi nợ Phải thu Khách hàng"
             description={`Số liệu công nợ còn lại phân theo 5 nhóm tuổi nợ tính đến ngày ${formatVnDate(
               agingData?.asOfDate || asOfDate,
             )}.`}
@@ -1352,11 +1306,7 @@ export function FinancialReportsPage() {
               <div className="p-5">
                 <EmptyState
                   title="Không có dư nợ mở tại ngày chốt"
-                  description={
-                    agingType === 'AR'
-                      ? 'Hiện tại không có hóa đơn khách hàng nào còn số dư phải thu.'
-                      : 'Hiện tại không có hóa đơn nhà cung cấp nào còn số dư phải trả.'
-                  }
+                  description="Hiện tại không có hóa đơn khách hàng nào còn số dư phải thu."
                 />
               </div>
             ) : (
@@ -1492,7 +1442,7 @@ export function FinancialReportsPage() {
               <ManagementTableSkeleton columns={6} rows={5} />
             ) : drilldownQuery.isError ? (
               <ErrorState
-                sectionLabel="Drill-down P&L"
+                sectionLabel="Chi tiết chứng từ"
                 title="Không thể tải chi tiết chứng từ nguồn"
                 message={normalizeApiError(drilldownQuery.error).message}
                 onRetry={() => void drilldownQuery.refetch()}

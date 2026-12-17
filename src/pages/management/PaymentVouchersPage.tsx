@@ -108,8 +108,8 @@ const PAYEE_TYPE_LABELS: Record<PayeeType, string> = {
 }
 
 const METHOD_LABELS: Record<VoucherPaymentMethod, string> = {
-  CASH: 'Tiền mặt (111)',
-  BANK_TRANSFER: 'Chuyển khoản NH (112)',
+  CASH: 'Tiền mặt',
+  BANK_TRANSFER: 'Chuyển khoản ngân hàng',
 }
 
 const STATUS_META: Record<PaymentVoucherStatus, { label: string; tone: StatusTone }> = {
@@ -473,11 +473,6 @@ export function PaymentVouchersPage() {
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <CodeChip>{row.voucherCode}</CodeChip>
-            {row.officialFormType && (
-              <span className="rounded-chip border border-aqs-border bg-aqs-surface-subtle px-1.5 py-0.5 text-[11px] font-semibold text-aqs-ink-muted">
-                {row.officialFormType}
-              </span>
-            )}
           </div>
           <div className="text-xs tabular-nums text-aqs-ink-faint">
             Ngày {formatShortDate(row.voucherDate)}
@@ -487,17 +482,14 @@ export function PaymentVouchersPage() {
     },
     {
       key: 'category',
-      header: 'Phân loại & Hạch toán',
+      header: 'Phân loại chi',
       cell: (row) => (
         <div className="space-y-1">
           <div className="font-semibold text-aqs-ink">{CATEGORY_LABELS[row.voucherCategory]}</div>
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusBadge tone={row.isPnlCounted ? 'accent' : 'neutral'}>
-              {row.isPnlCounted ? 'Hạch toán KQHĐKD' : 'Công nợ / Chuyển quỹ'}
+              {row.isPnlCounted ? 'Tính vào chi phí' : 'Chi trả khác / Chuyển quỹ'}
             </StatusBadge>
-            <span className="font-mono text-[11px] text-aqs-ink-faint">
-              Nợ {row.debitAccount ?? '—'} / Có {row.creditAccount ?? '—'}
-            </span>
           </div>
         </div>
       ),
@@ -664,7 +656,13 @@ export function PaymentVouchersPage() {
       cell: (row) => (
         <div className="space-y-0.5">
           <CodeChip tone={row.direction === 'INFLOW' ? 'accent' : 'neutral'}>{row.documentCode}</CodeChip>
-          <div className="text-[11px] text-aqs-ink-faint">{row.sourceType}</div>
+          <div className="text-[11px] text-aqs-ink-faint">
+            {row.sourceType === 'PAYMENT_VOUCHER'
+              ? 'Phiếu chi'
+              : row.sourceType === 'RECEIPT_TRANSACTION'
+                ? 'Phiếu thu'
+                : row.sourceType}
+          </div>
         </div>
       ),
     },
@@ -681,17 +679,8 @@ export function PaymentVouchersPage() {
       ),
     },
     {
-      key: 'accounts',
-      header: 'Định khoản',
-      cell: (row) => (
-        <span className="font-mono text-xs text-aqs-ink-muted">
-          Nợ {row.debitAccount ?? '—'} / Có {row.creditAccount ?? '—'}
-        </span>
-      ),
-    },
-    {
       key: 'inflow',
-      header: 'Thu (Nợ)',
+      header: 'Tiền thu',
       align: 'right',
       cell: (row) => (
         <span className="font-semibold tabular-nums text-aqs-positive">
@@ -701,7 +690,7 @@ export function PaymentVouchersPage() {
     },
     {
       key: 'outflow',
-      header: 'Chi (Có)',
+      header: 'Tiền chi',
       align: 'right',
       cell: (row) => (
         <span className="font-semibold tabular-nums text-aqs-danger">
@@ -725,7 +714,7 @@ export function PaymentVouchersPage() {
         group="Tài chính & Kế toán"
         breadcrumb="Phiếu chi & Sổ quỹ"
         title="Quản lý Phiếu chi, Đề nghị chi & Sổ quỹ"
-        description="Quy trình Đề nghị thanh toán (05-TT) → Phê duyệt → Thực chi (02-TT / UNC), chi hoàn tiền khách hàng và đối soát Sổ quỹ S07-DN / S08-DN."
+        description="Quy trình Đề nghị thanh toán → Phê duyệt → Thực chi, chi hoàn tiền khách hàng và theo dõi Sổ quỹ tiền mặt, ngân hàng."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {isShopOwner && tab === 'ledger' && (
@@ -748,7 +737,7 @@ export function PaymentVouchersPage() {
       {/* KPI Cards */}
       <section aria-label="Thống kê phiếu chi và quỹ" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <ManagementStatCard
-          label="Phiếu nháp (DRAFT)"
+          label="Phiếu nháp"
           value={stats?.draftCount}
           loading={statsQuery.isLoading}
           tone="accent"
@@ -819,7 +808,7 @@ export function PaymentVouchersPage() {
           </div>
           <div>
             Tổng thực chi (ngoài nội bộ):{' '}
-            <strong className="tabular-nums text-aqs-ink">{formatVnd(stats.paidInPeriodAmount)}</strong> · Chi phí KQHĐKD:{' '}
+            <strong className="tabular-nums text-aqs-ink">{formatVnd(stats.paidInPeriodAmount)}</strong> · Chi phí kinh doanh:{' '}
             <strong className="tabular-nums text-aqs-accent-hover">{formatVnd(stats.paidPnlExpenseAmount)}</strong>
           </div>
           <div>
@@ -850,7 +839,7 @@ export function PaymentVouchersPage() {
             },
             {
               id: 'ledger',
-              label: 'Sổ quỹ Tiền mặt & Ngân hàng (S07-DN / S08-DN)',
+              label: 'Sổ quỹ Tiền mặt & Ngân hàng',
               icon: <BookOpen className="h-4 w-4" />,
             },
           ] as const
@@ -895,7 +884,7 @@ export function PaymentVouchersPage() {
                 {categoryFilter && <ManagementFilterChip>Loại: {CATEGORY_LABELS[categoryFilter]}</ManagementFilterChip>}
                 {pnlFilter && (
                   <ManagementFilterChip>
-                    {pnlFilter === 'true' ? 'Hạch toán KQHĐKD' : 'Công nợ / Chuyển quỹ'}
+                    {pnlFilter === 'true' ? 'Chi phí kinh doanh' : 'Chi trả khác / Chuyển quỹ'}
                   </ManagementFilterChip>
                 )}
               </>
@@ -963,7 +952,7 @@ export function PaymentVouchersPage() {
               </ManagementSelect>
               <ManagementSelect
                 id="pv-pnl"
-                label="Hạch toán KQHĐKD"
+                label="Phân loại chi phí"
                 value={pnlFilter}
                 onChange={(val) => {
                   setPnlFilter(val as '' | 'true' | 'false')
@@ -971,8 +960,8 @@ export function PaymentVouchersPage() {
                 }}
               >
                 <option value="">Tất cả</option>
-                <option value="true">Hạch toán KQHĐKD (641/642)</option>
-                <option value="false">Công nợ / Chuyển quỹ</option>
+                <option value="true">Chi phí kinh doanh</option>
+                <option value="false">Chi trả khác / Chuyển quỹ</option>
               </ManagementSelect>
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
@@ -1200,7 +1189,7 @@ export function PaymentVouchersPage() {
             headingId="pv-ledger-heading"
             title={
               ledgerQuery.data
-                ? `Sổ quỹ ${ledgerQuery.data.ledgerBookCode} · ${ledgerQuery.data.account.accountCode} — ${ledgerQuery.data.account.accountName}`
+                ? `Sổ quỹ · ${ledgerQuery.data.account.accountCode} — ${ledgerQuery.data.account.accountName}`
                 : 'Sổ quỹ chi tiết theo kỳ'
             }
             description="Hiển thị đầy đủ số dư đầu kỳ, tổng thu từ giao dịch đã xác minh, tổng chi từ phiếu đã thực chi và số dư lũy kế."
@@ -1232,7 +1221,7 @@ export function PaymentVouchersPage() {
                 description="Chọn một tài khoản tiền mặt hoặc ngân hàng ở trên để xem sổ quỹ."
               />
             ) : ledgerQuery.isLoading ? (
-              <ManagementTableSkeleton rows={6} columns={7} />
+              <ManagementTableSkeleton rows={6} columns={6} />
             ) : ledgerQuery.isError ? (
               <ErrorState
                 sectionLabel="Sổ quỹ"
@@ -1764,8 +1753,8 @@ function VoucherFormModal({
               onChange={(e) => setPaymentMethod(e.target.value as VoucherPaymentMethod)}
               className={managementFieldClass}
             >
-              <option value="CASH">Tiền mặt (Phiếu chi 02-TT · TK 111)</option>
-              <option value="BANK_TRANSFER">Chuyển khoản NH (Ủy nhiệm chi UNC · TK 112)</option>
+              <option value="CASH">Tiền mặt (Phiếu chi)</option>
+              <option value="BANK_TRANSFER">Chuyển khoản ngân hàng (Ủy nhiệm chi)</option>
             </select>
           </ManagementFormField>
 
@@ -1989,7 +1978,7 @@ function VoucherFormModal({
               onChange={(e) => setIsPnlCounted(e.target.checked)}
               className="h-4 w-4 accent-aqs-accent"
             />
-            Hạch toán vào Báo cáo KQHĐKD (Chi phí 641/642)
+            Tính vào chi phí báo cáo kết quả kinh doanh
           </label>
 
           {prefill.mode === 'create' && (
@@ -2137,7 +2126,7 @@ function VoucherDetailModal({
         toast.success('Đã xác nhận thực chi và ghi sổ quỹ.', { className: OPERATIONAL_TOAST_CLASS })
       } else if (actionMode === 'void') {
         await voidVoucher({ id: v.voucherId, body: { reason: reasonInput.trim() } }).unwrap()
-        toast.success('Đã đảo bút toán phiếu chi.', { className: OPERATIONAL_TOAST_CLASS })
+        toast.success('Đã hủy hiệu lực phiếu chi.', { className: OPERATIONAL_TOAST_CLASS })
       }
       setActionMode(null)
       setReasonInput('')
@@ -2175,7 +2164,7 @@ function VoucherDetailModal({
                     {STATUS_META[v.status]?.label ?? v.status}
                   </StatusBadge>
                   <StatusBadge tone={v.isPnlCounted ? 'accent' : 'neutral'}>
-                    {v.isPnlCounted ? 'Hạch toán KQHĐKD' : 'Công nợ / Chuyển quỹ'}
+                    {v.isPnlCounted ? 'Tính vào chi phí' : 'Chi trả khác / Chuyển quỹ'}
                   </StatusBadge>
                   {overThreshold && <StatusBadge tone="warning">&gt; 20.000.000 ₫ · Chủ CH duyệt</StatusBadge>}
                 </div>
@@ -2191,7 +2180,7 @@ function VoucherDetailModal({
                   icon={<Printer />}
                   onClick={() => onPrint('05-TT', v)}
                 >
-                  In Giấy đề nghị 05-TT
+                  In Giấy đề nghị thanh toán
                 </Button>
                 {v.paymentMethod === 'CASH' ? (
                   <Button
@@ -2201,7 +2190,7 @@ function VoucherDetailModal({
                     icon={<Printer />}
                     onClick={() => onPrint('02-TT', v)}
                   >
-                    In Phiếu chi 02-TT
+                    In Phiếu chi
                   </Button>
                 ) : (
                   <Button
@@ -2211,7 +2200,7 @@ function VoucherDetailModal({
                     icon={<Printer />}
                     onClick={() => onPrint('UNC', v)}
                   >
-                    In Ủy nhiệm chi UNC
+                    In Ủy nhiệm chi
                   </Button>
                 )}
               </div>
@@ -2221,10 +2210,6 @@ function VoucherDetailModal({
             <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
               <DetailCell label="Loại chi" value={CATEGORY_LABELS[v.voucherCategory]} />
               <DetailCell label="Ngày chứng từ" value={formatShortDate(v.voucherDate)} />
-              <DetailCell
-                label="Định khoản"
-                value={`Nợ TK ${v.debitAccount ?? '—'} / Có TK ${v.creditAccount ?? '—'}`}
-              />
               <DetailCell label="Người / Đơn vị nhận" value={v.recipientName} />
               <DetailCell label="Phương thức chi" value={METHOD_LABELS[v.paymentMethod]} />
               <DetailCell
@@ -2281,47 +2266,6 @@ function VoucherDetailModal({
               <DetailCell label="Lý do chi" value={v.reason} wide />
             </dl>
 
-            {/* Supplier Allocations if any */}
-            {v.supplierAllocations && v.supplierAllocations.length > 0 && (
-              <div className="space-y-2">
-                <h3 className="text-sm font-bold text-aqs-ink">Phân bổ trả nợ Hóa đơn nhà cung cấp</h3>
-                <div className="overflow-x-auto rounded-card border border-aqs-border">
-                  <table className="min-w-full border-collapse text-xs">
-                    <thead className="bg-aqs-surface-subtle text-left text-aqs-ink-faint">
-                      <tr className="border-b border-aqs-border">
-                        <th className="px-3 py-2">Mã hóa đơn HT</th>
-                        <th className="px-3 py-2">Số HĐ NCC</th>
-                        <th className="px-3 py-2 text-right">Tổng HĐ</th>
-                        <th className="px-3 py-2 text-right">Phân bổ chi</th>
-                        <th className="px-3 py-2 text-right">Chiết khấu TT</th>
-                        <th className="px-3 py-2">Trạng thái</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-aqs-divider">
-                      {v.supplierAllocations.map((line) => (
-                        <tr key={line.allocationId}>
-                          <td className="px-3 py-2 font-mono font-semibold">{line.systemInvoiceCode ?? '—'}</td>
-                          <td className="px-3 py-2">{line.supplierInvoiceNo ?? '—'}</td>
-                          <td className="px-3 py-2 text-right tabular-nums">{formatVnd(line.invoiceTotalAmount)}</td>
-                          <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                            {formatVnd(line.allocatedAmount)}
-                          </td>
-                          <td className="px-3 py-2 text-right tabular-nums text-aqs-positive">
-                            {formatVnd(line.discountAmount)}
-                          </td>
-                          <td className="px-3 py-2">
-                            <StatusBadge tone={line.status === 'ACTIVE' ? 'positive' : 'danger'}>
-                              {line.status}
-                            </StatusBadge>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-
             {/* Audit trail */}
             <div className="grid gap-2 rounded-card border border-aqs-border bg-aqs-surface-subtle p-3.5 text-xs text-aqs-ink-muted sm:grid-cols-2">
               <div>
@@ -2365,7 +2309,7 @@ function VoucherDetailModal({
                     ? 'Xác nhận đã thực chi & ghi sổ quỹ'
                     : actionMode === 'reject'
                       ? 'Từ chối duyệt phiếu chi'
-                      : 'Đảo bút toán phiếu chi đã thanh toán (Void)'}
+                      : 'Hủy hiệu lực phiếu chi đã thanh toán'}
                 </h4>
 
                 {actionMode === 'paid' ? (
@@ -2531,7 +2475,7 @@ function VoucherDetailModal({
                     setActionMode('void')
                   }}
                 >
-                  Đảo phiếu (Void)
+                  Hủy hiệu lực phiếu chi
                 </Button>
               )}
 
@@ -2660,8 +2604,8 @@ function CashAccountModal({
               onChange={(e) => setAccountType(e.target.value as CashAccountType)}
               className={managementFieldClass}
             >
-              <option value="CASH">Quỹ tiền mặt (111)</option>
-              <option value="BANK">Tài khoản ngân hàng (112)</option>
+              <option value="CASH">Quỹ tiền mặt</option>
+              <option value="BANK">Tài khoản ngân hàng</option>
             </select>
           </ManagementFormField>
 
