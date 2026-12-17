@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useCreatePurchaseOrderMutation } from '../../features/purchasing/api/purchaseOrderApi'
+import { RestockBatch } from '../../features/purchasing/components/RestockBatch'
 import { PurchaseOrderEditor } from '../../features/purchasing/components/PurchaseOrderEditor'
 import { parsePrefillVariantIds } from '../../features/purchasing/lib/poAutoFill'
 import type { CreatePurchaseOrderRequest } from '../../features/purchasing/types/purchaseOrder.types'
 
 interface CreatePoLocationState {
+  restock?: boolean
   supplierId?: string
   quantityOverrides?: Record<string, number>
 }
@@ -27,6 +29,11 @@ export function PurchaseOrderCreatePage() {
 
   const prefillSupplierId =
     locationState?.supplierId || searchParams.get('supplierId') || undefined
+
+  if (locationState?.restock && locationState.quantityOverrides) {
+    const items = Object.entries(locationState.quantityOverrides).map(([variantId, quantity]) => ({ variantId, quantity }))
+    return <RestockBatch key={location.key} items={items} />
+  }
 
   const handleSubmit = async (data: CreatePurchaseOrderRequest) => {
     setIsSubmitting(true)

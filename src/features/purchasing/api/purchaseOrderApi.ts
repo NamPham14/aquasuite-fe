@@ -1,6 +1,8 @@
 import { baseApi } from '../../../shared/api/baseApi.ts'
 import type { PageResponse } from '../../../shared/api/types.ts'
 import type {
+  RestockPreview,
+  CreatePurchaseOrderItemRequest,
   PurchaseOrderResponse,
   PurchaseOrderListItemResponse,
   PurchaseOrderFilterParams,
@@ -19,6 +21,23 @@ import type {
 
 export const purchaseOrderApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
+    previewRestock: builder.query<RestockPreview, CreatePurchaseOrderItemRequest[]>({
+      query: items => ({ url: '/purchasing/purchase-orders/restock-preview', method: 'POST', body: { items } }),
+      transformResponse: (res: { data: RestockPreview }) => res.data,
+      keepUnusedDataFor: 0,
+    }),
+
+    createPoBatch: builder.mutation<PurchaseOrderResponse[], { key: string; groups: CreatePurchaseOrderRequest[] }>({
+      query: ({ key, groups }) => ({
+        url: '/purchasing/purchase-orders/batch',
+        method: 'POST',
+        headers: { 'Idempotency-Key': key },
+        body: { groups },
+      }),
+      transformResponse: (res: { data: PurchaseOrderResponse[] }) => res.data,
+      invalidatesTags: [{ type: 'PurchaseOrder', id: 'LIST' }],
+    }),
+
     getPurchaseOrders: builder.query<
       PageResponse<PurchaseOrderListItemResponse>,
       PurchaseOrderFilterParams | void
@@ -88,13 +107,14 @@ export const purchaseOrderApi = baseApi.injectEndpoints({
       ],
     }),
 
-    confirmPurchaseOrder: builder.mutation<PurchaseOrderResponse, string>({
-      query: (id) => ({
+    confirmPurchaseOrder: builder.mutation<PurchaseOrderResponse, { id: string; approvedProductIds: string[] }>({
+      query: ({ id, approvedProductIds }) => ({
+        body: { approvedProductIds },
         url: `/purchasing/purchase-orders/${id}/confirm`,
         method: 'POST',
       }),
       transformResponse: (res: any) => res?.data ?? res,
-      invalidatesTags: (_res, _err, id) => [
+      invalidatesTags: (_res, _err, { id }) => [
         { type: 'PurchaseOrder', id },
         { type: 'PurchaseOrder', id: 'LIST' },
         { type: 'GoodsReceipt', id: `RECEIVABLE-${id}` },
@@ -241,6 +261,8 @@ export const purchaseOrderApi = baseApi.injectEndpoints({
 })
 
 export const {
+  usePreviewRestockQuery,
+  useCreatePoBatchMutation,
   useGetPurchaseOrdersQuery,
   useGetPurchaseOrderQuery,
   useCreatePurchaseOrderMutation,

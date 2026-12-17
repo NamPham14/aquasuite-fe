@@ -99,12 +99,12 @@ export function PurchaseOrderDetailPage() {
     }
   }
 
-  const handleExecuteAction = async (reason?: string) => {
+  const handleExecuteAction = async (reason?: string, approvedProductIds: string[] = []) => {
     if (!po || !dialogAction) return
     setIsSubmittingAction(true)
     try {
       if (dialogAction === 'confirm') {
-        await confirmPo(po.purchaseOrderId).unwrap()
+        await confirmPo({ id: po.purchaseOrderId, approvedProductIds }).unwrap()
         toast.success(`Đã xác nhận đơn mua hàng ${po.poCode}`)
       } else if (dialogAction === 'cancel') {
         await cancelPo({

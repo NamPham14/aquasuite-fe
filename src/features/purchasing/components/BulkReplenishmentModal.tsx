@@ -23,12 +23,14 @@ import type { ReplenishmentCandidate, StockConditionFilter } from '../types/purc
 interface BulkReplenishmentModalProps {
   isOpen: boolean
   initialVariantId?: string
+  initialSku?: string
   onClose: () => void
 }
 
 export function BulkReplenishmentModal({
   isOpen,
   initialVariantId,
+  initialSku,
   onClose,
 }: BulkReplenishmentModalProps) {
   const navigate = useNavigate()
@@ -39,9 +41,9 @@ export function BulkReplenishmentModal({
 
   const [supplierId, setSupplierId] = useState('')
   const [categoryId, setCategoryId] = useState('')
-  const [stockCondition, setStockCondition] = useState<StockConditionFilter>('LOW_STOCK')
-  const [keyword, setKeyword] = useState('')
-  const [includeUnlinkedSkus, setIncludeUnlinkedSkus] = useState(Boolean(initialVariantId))
+  const [stockCondition, setStockCondition] = useState<StockConditionFilter>(initialVariantId ? 'ALL' : 'LOW_STOCK')
+  const [keyword, setKeyword] = useState(initialSku ?? '')
+  const [includeUnlinkedSkus, setIncludeUnlinkedSkus] = useState(false)
   const [page, setPage] = useState(1)
 
   const [selectedMap, setSelectedMap] = useState<Record<string, SelectedReplenishmentLine>>({})
@@ -49,7 +51,7 @@ export function BulkReplenishmentModal({
   const [messageText, setMessageText] = useState('')
   const preselectedInitialRef = useRef(false)
 
-  const { data: candidatesPage, isFetching } = useGetReplenishmentCandidatesQuery(
+  const { currentData: candidatesPage, isFetching, isError, refetch } = useGetReplenishmentCandidatesQuery(
     {
       supplierId: supplierId || undefined,
       categoryId: categoryId || undefined,
@@ -62,7 +64,7 @@ export function BulkReplenishmentModal({
     { skip: !isOpen },
   )
 
-  const candidates = candidatesPage?.items ?? []
+  const candidates = useMemo(() => candidatesPage?.items ?? [], [candidatesPage])
   const selectedLines = useMemo(() => Object.values(selectedMap), [selectedMap])
 
   useEffect(() => {
@@ -93,7 +95,7 @@ export function BulkReplenishmentModal({
         ...prev,
         [variantId]: {
           ...existing,
-          quantity: Number.isFinite(num) && num > 0 ? num : 1,
+          quantity: Number.isFinite(num) && num > 0 ? num : 0,
         },
       }
     })
@@ -101,17 +103,25 @@ export function BulkReplenishmentModal({
 
   const handleSelectAllFiltered = async () => {
     try {
-      const res = await fetchAllCandidates({
+      const filters = {
         supplierId: supplierId || undefined,
         categoryId: categoryId || undefined,
         stockCondition,
         keyword: keyword.trim() || undefined,
         includeUnlinkedSkus,
-        page: 1,
         size: 200,
-      }).unwrap()
+      }
+      let next = selectedMap
+      for (let current = 1; ; current++) {
+        const res = await fetchAllCandidates({ ...filters, page: current }).unwrap()
+        next = buildAutoReplenishmentSelection(res.items, next)
+        if (Object.keys(next).length > 500) {
+          toast.error('Có hơn 500 SKU. Vui lòng thu hẹp bộ lọc.')
+          return
+        }
+        if (current >= res.totalPages || !res.items.length) break
+      }
       const beforeCount = Object.keys(selectedMap).length
-      const next = buildAutoReplenishmentSelection(res.items, selectedMap)
       const addedCount = Object.keys(next).length - beforeCount
       setSelectedMap(next)
       if (addedCount > 0) {
@@ -129,12 +139,20 @@ export function BulkReplenishmentModal({
       toast.error('Vui lòng chọn ít nhất 1 sản phẩm.')
       return
     }
-    const target = buildBulkPoNavigationTarget(selectedLines, supplierId || undefined)
+    if (selectedLines.length > 500 || selectedLines.some(l => l.quantity <= 0)) {
+      toast.error('Chọn tối đa 500 SKU và nhập số lượng lớn hơn 0 cho từng dòng.')
+      return
+    }
+    const target = buildBulkPoNavigationTarget(selectedLines)
     onClose()
-    navigate(`/app/purchase-orders/new${target.search}`, { state: target.state })
+    navigate('/app/purchase-orders/new', { state: { ...target.state, restock: true } })
   }
 
   const handleOpenZaloPreview = () => {
+    if (selectedLines.some(l => l.quantity <= 0)) {
+      toast.error('Nhập số lượng cho các SKU đã chọn.')
+      return
+    }
     if (selectedLines.length === 0) {
       toast.error('Vui lòng chọn ít nhất 1 sản phẩm.')
       return
@@ -160,7 +178,7 @@ export function BulkReplenishmentModal({
             <div className="grid grid-cols-1 gap-3 rounded-card border border-aqs-border bg-aqs-surface-subtle/50 p-3.5 sm:grid-cols-2 lg:grid-cols-3">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-aqs-ink-muted">
-                  Nhà cung cấp (tuỳ chọn)
+                  Lọc theo nhà cung cấp (tuỳ chọn)
                 </label>
                 <select
                   value={supplierId}
@@ -279,6 +297,7 @@ export function BulkReplenishmentModal({
                 )}
               </div>
               <span className="text-xs font-semibold text-aqs-ink-muted">
+                {selectedLines.some(l => l.quantity <= 0) && 'Cần nhập số lượng · '}
                 Đã chọn: <strong className="text-aqs-accent-hover">{selectedLines.length}</strong> SKU
               </span>
             </div>
@@ -295,7 +314,11 @@ export function BulkReplenishmentModal({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-aqs-border bg-aqs-surface">
-                  {isFetching && candidates.length === 0 ? (
+                  {isError ? (
+                    <tr><td colSpan={5} className="p-4 text-center">
+                      Không tải được danh sách SKU. <Button onClick={() => refetch()}>Thử lại</Button>
+                    </td></tr>
+                  ) : isFetching && candidates.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="px-4 py-8 text-center text-aqs-ink-muted">
                         Đang lọc danh sách tồn kho...
@@ -385,7 +408,8 @@ export function BulkReplenishmentModal({
                               min="0.01"
                               step="any"
                               disabled={!isChecked}
-                              value={selected?.quantity ?? c.suggestedQty}
+                              aria-label={`Số lượng mua ${c.sku}`}
+                              value={selected ? selected.quantity || '' : c.suggestedQty}
                               onChange={(e) => handleQtyChange(c.variantId, e.target.value)}
                               className="h-8 w-20 rounded-control border border-aqs-border bg-aqs-surface px-2 text-right text-xs font-semibold tabular-nums text-aqs-ink disabled:bg-aqs-surface-subtle disabled:text-aqs-ink-faint"
                             />
@@ -444,7 +468,7 @@ export function BulkReplenishmentModal({
                   disabled={selectedLines.length === 0}
                   onClick={handleCreatePo}
                 >
-                  Tạo PO với {selectedLines.length} SKU
+                  Phân nhóm đặt mua · {selectedLines.length} SKU
                 </Button>
               </div>
             </div>
@@ -489,7 +513,7 @@ export function BulkReplenishmentModal({
                   icon={<ShoppingCart className="h-4 w-4" />}
                   onClick={handleCreatePo}
                 >
-                  Tạo PO luôn ({selectedLines.length} SKU)
+                  Phân nhóm đặt mua ({selectedLines.length} SKU)
                 </Button>
               </div>
             </div>
