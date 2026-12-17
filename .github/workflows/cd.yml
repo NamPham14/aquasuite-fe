@@ -30,4 +30,4 @@ jobs:
             docker compose up -d --no-deps frontend
             docker image prune -f
             sleep 3
-            curl -fsS -o /dev/null http://localhost/ && echo "Frontend is up"
+            curl -fsS -o /dev/null http://127.0.0.1:3000/ && echo "Frontend is up"
