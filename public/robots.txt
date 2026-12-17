@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /storefront
+Allow: /products/
+Disallow: /app/
+Disallow: /profile
+Disallow: /cart
+Disallow: /checkout
+
+Sitemap: https://aquasuite.me/sitemap.xml
