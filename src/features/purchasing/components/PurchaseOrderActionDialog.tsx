@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useGetPurchaseOrderQuery } from '../api/purchaseOrderApi'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, X, XCircle, ArrowRight } from 'lucide-react'
@@ -14,7 +15,7 @@ interface PurchaseOrderActionDialogProps {
   itemCount?: number
   isLoading?: boolean
   onClose: () => void
-  onConfirm: (reason?: string) => Promise<void>
+  onConfirm: (reason?: string, approvedProductIds?: string[]) => Promise<void>
 }
 
 export function PurchaseOrderActionDialog({
@@ -44,9 +45,17 @@ export function PurchaseOrderActionDialog({
     }
   }, [isOpen])
 
+  const checking = isOpen && action === 'confirm'
+  const { currentData: detail, isFetching, isError, refetch } = useGetPurchaseOrderQuery(poId ?? '', {
+    skip: !checking || !poId, refetchOnMountOrArgChange: true,
+  })
+  const blocked = checking && (!detail || isFetching || isError)
+  const unlinked = detail?.items.filter(i => i.linkedToSupplier === false && i.productId) ?? []
+  const approvals = [...new Set(unlinked.map(i => i.productId!))]
+
   if (!isOpen || !action) return null
 
-  const isConfirmMissingPrice = action === 'confirm' && totalAmount === 0
+  const isConfirmMissingPrice = checking && detail?.items.some(i => i.unitCost == null)
 
   const titles: Record<POActionType, string> = {
     confirm: 'Xác nhận đơn mua hàng',
@@ -56,7 +65,7 @@ export function PurchaseOrderActionDialog({
 
   const descriptions: Record<POActionType, string> = {
     confirm: isConfirmMissingPrice
-      ? `Đơn mua hàng ${poCode} hiện chưa có đơn giá thỏa thuận (tổng tiền 0đ). Theo quy trình, bạn cần nhập đơn giá nhà cung cấp báo trước khi có thể xác nhận.`
+      ? `Đơn mua hàng ${poCode} còn dòng chưa có đơn giá. Theo quy trình, bạn cần nhập đơn giá nhà cung cấp báo trước khi có thể xác nhận.`
       : `Bạn có chắc muốn xác nhận đơn mua hàng ${poCode} (${itemCount} mặt hàng, tổng ${new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(totalAmount)})? Sau khi xác nhận, danh sách hàng hóa và đơn giá sẽ được chốt để tiến hành nhập kho.`,
     cancel: `Hủy đơn mua hàng ${poCode}. Vui lòng nhập lý do hủy. Thao tác này không thể hoàn tác.`,
     close: `Đóng đơn mua hàng ${poCode} khi nhà cung cấp không tiếp tục giao phần còn lại. Vui lòng nhập lý do đóng đơn. Trạng thái sẽ chuyển thành Hoàn thành.`,
@@ -64,7 +73,7 @@ export function PurchaseOrderActionDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (isConfirmMissingPrice) return
+    if (blocked || isConfirmMissingPrice) return
 
     if ((action === 'cancel' || action === 'close') && !reason.trim()) {
       setError('Vui lòng nhập lý do')
@@ -72,7 +81,7 @@ export function PurchaseOrderActionDialog({
     }
     setError('')
     try {
-      await onConfirm(reason.trim())
+      await onConfirm(reason.trim(), checking ? approvals : [])
       setReason('')
       onClose()
     } catch (err: any) {
@@ -101,7 +110,16 @@ export function PurchaseOrderActionDialog({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <p className="text-sm text-slate-600 leading-relaxed">{descriptions[action]}</p>
+          <p className="text-sm text-slate-600 leading-relaxed">{blocked ? 'Đang kiểm tra đơn mua…' : descriptions[action]}</p>
+          {checking && isError && <button type="button" onClick={() => refetch()}>Không tải được đơn. Thử lại</button>}
+          {checking && !blocked && !isConfirmMissingPrice && approvals.length > 0 && (
+            <label className="flex items-start gap-2 rounded-control border border-aqs-border p-3 text-sm text-aqs-ink">
+              <input key={poId + approvals.join()} type="checkbox" required className="mt-1" />
+              <span>Tôi đồng ý liên kết {detail?.supplierName} với các sản phẩm chưa liên kết khi xác nhận đơn.
+                <span className="block max-h-32 overflow-auto text-aqs-ink-muted">{unlinked.map(i => i.sku).join(', ')}</span>
+              </span>
+            </label>
+          )}
 
           {/* Cảnh báo khi DRAFT chưa có giá */}
           {isConfirmMissingPrice && (
@@ -166,7 +184,7 @@ export function PurchaseOrderActionDialog({
             </button>
             <button
               type="submit"
-              disabled={isLoading || isConfirmMissingPrice}
+              disabled={isLoading || blocked || isConfirmMissingPrice}
               className={`px-4 py-2 text-sm font-medium text-white rounded-lg transition-colors shadow-sm cursor-pointer ${
                 action === 'confirm'
                   ? 'bg-sky-600 hover:bg-sky-700'

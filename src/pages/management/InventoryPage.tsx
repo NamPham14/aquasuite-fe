@@ -127,6 +127,7 @@ export function InventoryPage() {
     purchaseOrderId: string
     poCode: string
   } | null>(null)
+  const [initialVariantId, setInitialVariantId] = useState<string>()
   const [bulkModalOpen, setBulkModalOpen] = useState(false)
 
   const handleSelectKpi = (mode: QuickKpiMode) => {
@@ -144,7 +145,8 @@ export function InventoryPage() {
   }
 
   const handleOpenCreatePoForVariant = (variantId: string) => {
-    navigate(`/app/purchase-orders/new?variantIds=${encodeURIComponent(variantId)}`)
+    setInitialVariantId(variantId)
+    setBulkModalOpen(true)
   }
 
   const columns: readonly ManagementTableColumn<InventoryListItem>[] = [
@@ -530,6 +532,7 @@ export function InventoryPage() {
       {detailState && (
         <InventoryDetailDialog
           item={detailState.item}
+          onOrder={handleOpenCreatePoForVariant}
           initialTab={detailState.tab}
           canReceiveStock={canManageStock}
           onClose={() => setDetailState(null)}
@@ -565,7 +568,9 @@ export function InventoryPage() {
       {bulkModalOpen && (
         <BulkReplenishmentModal
           isOpen={bulkModalOpen}
-          onClose={() => setBulkModalOpen(false)}
+          initialVariantId={initialVariantId}
+          initialSku={rawRows.find(row => row.variantId === initialVariantId)?.sku ?? undefined}
+          onClose={() => { setBulkModalOpen(false); setInitialVariantId(undefined) }}
         />
       )}
     </ManagementPageShell>

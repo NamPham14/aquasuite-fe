@@ -76,12 +76,12 @@ export function PurchaseOrdersPage() {
     setDialogAction('close')
   }
 
-  const handleExecuteAction = async (reason?: string) => {
+  const handleExecuteAction = async (reason?: string, approvedProductIds: string[] = []) => {
     if (!selectedPo || !dialogAction) return
     setIsSubmittingAction(true)
     try {
       if (dialogAction === 'confirm') {
-        await confirmPo(selectedPo.purchaseOrderId).unwrap()
+        await confirmPo({ id: selectedPo.purchaseOrderId, approvedProductIds }).unwrap()
         toast.success(`Đã xác nhận đơn mua hàng ${selectedPo.poCode}`)
       } else if (dialogAction === 'cancel') {
         await cancelPo({

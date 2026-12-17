@@ -87,3 +87,9 @@ test('formatZaloInquiryMessage renders readable SKU lines and buildBulkPoNavigat
     quantityOverrides: { 'v-1': 12 },
   })
 })
+
+test('no automatic purchase when suggested quantity is zero', () => {
+  const item = makeCandidate({ suggestedQty: 0, coveredByIncoming: false })
+  assert.deepEqual(buildAutoReplenishmentSelection([item]), {})
+  assert.equal(toggleReplenishmentSelection({}, item)[item.variantId].quantity, 0)
+})

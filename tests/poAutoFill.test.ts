@@ -243,7 +243,7 @@ test('getSupplierItems forwards optional keyword query parameter', async () => {
   assert.match(requests[0].url, /keyword=inax/)
 })
 
-test('InventoryPage and InventoryDetailDialog pass variantIds when navigating to create PO', () => {
+test('Inventory row and detail share the same variant selection before supplier grouping', () => {
   const inventoryPage = readFileSync(
     new URL('../src/pages/management/InventoryPage.tsx', import.meta.url),
     'utf8'
@@ -252,6 +252,7 @@ test('InventoryPage and InventoryDetailDialog pass variantIds when navigating to
     new URL('../src/features/inventory/components/InventoryDetailDialog.tsx', import.meta.url),
     'utf8'
   )
-  assert.ok(inventoryPage.includes('/app/purchase-orders/new?variantIds='))
-  assert.ok(detailDialog.includes('/app/purchase-orders/new?variantIds='))
+  assert.ok(inventoryPage.includes('onOrder={handleOpenCreatePoForVariant}'))
+  assert.ok(inventoryPage.includes('initialVariantId={initialVariantId}'))
+  assert.ok(detailDialog.includes('onOrder(item.variantId)'))
 })
