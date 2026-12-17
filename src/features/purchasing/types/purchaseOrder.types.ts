@@ -170,6 +170,7 @@ export interface RestockPrefillCandidateSupplier {
 }
 
 export interface RestockPrefillItemSupplierOption {
+  priceSource?: 'PURCHASE_ORDER' | 'SUPPLIER' | null
   supplierId: string
   supplierCode: string
   supplierName: string
@@ -177,6 +178,7 @@ export interface RestockPrefillItemSupplierOption {
 }
 
 export interface RestockPrefillItem {
+  referenceCost?: number | null
   variantId: string
   sku: string
   productName: string
