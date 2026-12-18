@@ -161,8 +161,6 @@ export const paymentVoucherApi = baseApi.injectEndpoints({
         ...(res?.linkedRefundTransactionId
           ? [{ type: 'PaymentVoucher' as const, id: `REFUND-${res.linkedRefundTransactionId}` }]
           : []),
-        'SupplierPayable',
-        'SupplierInvoice',
         'OrderPayment',
         'CustomerDebt',
       ],
@@ -181,8 +179,6 @@ export const paymentVoucherApi = baseApi.injectEndpoints({
         ...(res?.linkedRefundTransactionId
           ? [{ type: 'PaymentVoucher' as const, id: `REFUND-${res.linkedRefundTransactionId}` }]
           : []),
-        'SupplierPayable',
-        'SupplierInvoice',
         'OrderPayment',
         'CustomerDebt',
       ],

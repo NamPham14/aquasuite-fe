@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Printer } from 'lucide-react'
 import { ManagementDialog } from '../../../shared/ui/ManagementDialog.tsx'
 import { Button } from '../../../shared/ui/Button.tsx'
@@ -7,7 +6,7 @@ import { STORE_DOCUMENT_PROFILE } from '../../../shared/lib/storeProfile.ts'
 import type { PaymentVoucherDetailResponse } from '../types/paymentVoucher.types.ts'
 
 export type OfficialVoucherFormType = '01-TT' | '02-TT' | '05-TT' | 'UNC'
-export type AccountingCircular = 'TT99_2025' | 'TT133_2016'
+export type AccountingCircular = 'TT133_2016'
 
 export interface OfficialVoucherPrintData {
   voucherCode: string
@@ -140,11 +139,6 @@ const CIRCULAR_META: Record<
   AccountingCircular,
   { label: string; line1: string; line2: string }
 > = {
-  TT99_2025: {
-    label: 'Thông tư 99/2025/TT-BTC (Mặc định)',
-    line1: 'Thông tư số 99/2025/TT-BTC',
-    line2: 'ngày 27/10/2025 của Bộ Tài chính',
-  },
   TT133_2016: {
     label: 'Thông tư 133/2016/TT-BTC',
     line1: 'Thông tư số 133/2016/TT-BTC',
@@ -156,11 +150,11 @@ const FORM_HEADER: Record<
   OfficialVoucherFormType,
   { badgeCode: string; title: string; subtitle?: string }
 > = {
-  '01-TT': { badgeCode: 'Mẫu số 01 - TT', title: 'PHIẾU THU' },
-  '02-TT': { badgeCode: 'Mẫu số 02 - TT', title: 'PHIẾU CHI' },
-  '05-TT': { badgeCode: 'Mẫu số 05 - TT', title: 'GIẤY ĐỀ NGHỊ THANH TOÁN' },
+  '01-TT': { badgeCode: 'Phiếu thu', title: 'PHIẾU THU' },
+  '02-TT': { badgeCode: 'Phiếu chi', title: 'PHIẾU CHI' },
+  '05-TT': { badgeCode: 'Giấy đề nghị thanh toán', title: 'GIẤY ĐỀ NGHỊ THANH TOÁN' },
   UNC: {
-    badgeCode: 'ỦY NHIỆM CHI (LỆNH CHI)',
+    badgeCode: 'Ủy nhiệm chi',
     title: 'ỦY NHIỆM CHI',
     subtitle: 'CHUYỂN KHOẢN / THANH TOÁN QUA NGÂN HÀNG',
   },
@@ -169,7 +163,7 @@ const FORM_HEADER: Record<
 export function OfficialVoucherPrintModal({
   formType,
   data,
-  defaultCircular = 'TT99_2025',
+  defaultCircular = 'TT133_2016',
   onClose,
 }: {
   formType: OfficialVoucherFormType
@@ -177,10 +171,8 @@ export function OfficialVoucherPrintModal({
   defaultCircular?: AccountingCircular
   onClose: () => void
 }) {
-  const [circular, setCircular] = useState<AccountingCircular>(defaultCircular)
-
   const formInfo = FORM_HEADER[formType]
-  const circularInfo = CIRCULAR_META[circular]
+  const circularInfo = CIRCULAR_META[defaultCircular] ?? CIRCULAR_META.TT133_2016
   const dateLine = formatVietnameseDateLine(data.voucherDate)
   const amountWords = data.amountInWords?.trim() || formatVietnameseAmountWords(data.amount)
   const companyName = data.payerCompanyName?.trim() || STORE_DOCUMENT_PROFILE.name
@@ -245,26 +237,10 @@ export function OfficialVoucherPrintModal({
         {/* Thanh điều khiển không in */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-aqs-border bg-aqs-surface-subtle px-4 py-3 print:hidden">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-aqs-ink-muted">Chuẩn thông tư:</span>
-            <div className="inline-flex rounded-control border border-aqs-border-strong bg-aqs-surface p-0.5">
-              {(['TT99_2025', 'TT133_2016'] as const).map((item) => {
-                const active = circular === item
-                return (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => setCircular(item)}
-                    className={`cursor-pointer rounded-[4px] px-2.5 py-1 text-xs font-semibold transition-colors ${
-                      active
-                        ? 'bg-aqs-accent text-white'
-                        : 'text-aqs-ink-muted hover:text-aqs-ink'
-                    }`}
-                  >
-                    {CIRCULAR_META[item].label}
-                  </button>
-                )
-              })}
-            </div>
+            <span className="text-xs font-semibold text-aqs-ink-muted">Biểu mẫu áp dụng:</span>
+            <span className="rounded-chip border border-aqs-accent bg-aqs-accent-soft px-2.5 py-1 text-xs font-semibold text-aqs-accent-hover">
+              {circularInfo.label}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -278,7 +254,7 @@ export function OfficialVoucherPrintModal({
               icon={<Printer />}
               onClick={() => window.print()}
             >
-              In chứng từ ({formType})
+              In chứng từ
             </Button>
           </div>
         </div>
@@ -346,16 +322,6 @@ export function OfficialVoucherPrintModal({
                   {data.voucherCode}
                 </span>
               </div>
-              <div className="flex items-baseline gap-1.5">
-                <span>Nợ TK:</span>
-                <span className="min-w-12 flex-1 border-b border-dotted border-slate-600 px-1 font-semibold">
-                  {data.debitAccount || '......'}
-                </span>
-                <span>Có TK:</span>
-                <span className="min-w-12 flex-1 border-b border-dotted border-slate-600 px-1 font-semibold">
-                  {data.creditAccount || '......'}
-                </span>
-              </div>
             </div>
           </div>
 
@@ -365,7 +331,7 @@ export function OfficialVoucherPrintModal({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5 rounded border border-slate-500 p-3">
                   <div className="border-b border-slate-300 pb-1 text-xs font-bold uppercase">
-                    Đơn vị trả tiền (Payer)
+                    Đơn vị trả tiền
                   </div>
                   <div className="text-[13.5px]">
                     <span className="font-bold">Tên đơn vị:</span> {companyName}
@@ -386,7 +352,7 @@ export function OfficialVoucherPrintModal({
 
                 <div className="space-y-1.5 rounded border border-slate-500 p-3">
                   <div className="border-b border-slate-300 pb-1 text-xs font-bold uppercase">
-                    Đơn vị thụ hưởng (Beneficiary)
+                    Đơn vị thụ hưởng
                   </div>
                   <div className="text-[13.5px]">
                     <span className="font-bold">Tên người/đơn vị nhận:</span> {data.counterpartyName}

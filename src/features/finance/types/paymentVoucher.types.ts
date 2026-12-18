@@ -20,8 +20,6 @@ export type PaymentVoucherStatus =
   | 'CANCELLED'
   | 'VOIDED'
 
-export type SupplierAllocationStatus = 'ACTIVE' | 'REVERSED'
-
 export interface CashAccountResponse {
   cashAccountId: string
   accountCode: string
@@ -96,27 +94,6 @@ export interface CashAccountLedgerResponse {
   totalOutflow: number
   closingBalance: number
   entries: CashLedgerEntryResponse[]
-}
-
-export interface VoucherSupplierAllocationItemRequest {
-  supplierInvoiceId: string
-  allocatedAmount: number
-  discountAmount?: number
-}
-
-export interface VoucherAllocationLineResponse {
-  allocationId: string
-  supplierInvoiceId: string
-  systemInvoiceCode?: string | null
-  supplierInvoiceNo?: string | null
-  invoiceDate?: string | null
-  dueDate?: string | null
-  invoiceTotalAmount?: number | null
-  allocatedAmount: number
-  discountAmount: number
-  status: SupplierAllocationStatus
-  createdAt?: string | null
-  reversedAt?: string | null
 }
 
 export interface OfficialFormMetadata {
@@ -237,7 +214,6 @@ export interface PaymentVoucherDetailResponse {
   createdAt?: string | null
   updatedAt?: string | null
   officialForm?: OfficialFormMetadata | null
-  supplierAllocations?: VoucherAllocationLineResponse[]
 }
 
 export interface PaymentVoucherStatsResponse {
@@ -298,7 +274,6 @@ export interface CreatePaymentVoucherRequest {
   attachedDocCount?: number
   attachedDocRefs?: string
   submitImmediately?: boolean
-  supplierAllocations?: VoucherSupplierAllocationItemRequest[]
 }
 
 export interface UpdatePaymentVoucherRequest {
@@ -323,7 +298,6 @@ export interface UpdatePaymentVoucherRequest {
   reason: string
   attachedDocCount?: number
   attachedDocRefs?: string
-  supplierAllocations?: VoucherSupplierAllocationItemRequest[]
 }
 
 export interface ConfirmVoucherPaidRequest {

@@ -216,12 +216,6 @@ const NAV_ITEMS: { group: string; pinned?: boolean; items: NavItem[] }[] = [
         roles: ['ACCOUNTANT', 'SHOP_OWNER'],
       },
       {
-        name: 'Công nợ Nhà cung cấp',
-        to: '/app/accounts-payable',
-        icon: Building2,
-        roles: ['ACCOUNTANT', 'SHOP_OWNER'],
-      },
-      {
         name: 'Hóa đơn & HĐ điện tử',
         to: '/app/invoices',
         icon: FileCheck2,

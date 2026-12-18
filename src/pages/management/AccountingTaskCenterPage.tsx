@@ -274,10 +274,10 @@ export function AccountingTaskCenterPage({ embedded = false }: { embedded?: bool
             </div>
           </section>
 
-          {/* 7 Bucket Filter Cards */}
-          <section aria-label="Phân loại theo 7 nhóm công việc" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Bucket Filter Cards */}
+          <section aria-label="Phân loại theo nhóm công việc" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {isLoading
-              ? Array.from({ length: 7 }).map((_, idx) => (
+              ? Array.from({ length: 5 }).map((_, idx) => (
                   <div
                     key={idx}
                     className="h-24 rounded-card border border-aqs-border bg-aqs-surface p-3.5"
@@ -419,7 +419,7 @@ export function AccountingTaskCenterPage({ embedded = false }: { embedded?: bool
                   <Notice tone="success" title="Hộp thư công việc kế toán đã sạch!">
                     <span className="inline-flex items-center gap-1.5">
                       <CheckCircle2 className="h-4 w-4 text-aqs-positive" aria-hidden="true" />
-                      Không còn phiếu chi chờ duyệt, hóa đơn lệch 3 chiều hay giao dịch chờ đối soát.
+                      Không còn phiếu chi chờ duyệt hay giao dịch chờ đối soát.
                     </span>
                   </Notice>
                 </div>
@@ -498,7 +498,7 @@ export function AccountingTaskCenterPage({ embedded = false }: { embedded?: bool
         group="Kế toán & Tài chính"
         breadcrumb="Trung tâm công việc"
         title="Trung tâm công việc Kế toán"
-        description="Hộp thư đầu việc tổng hợp theo 7 nhóm nghiệp vụ: phê duyệt phiếu chi, thực chi, hoàn tiền, đối chiếu 3 chiều, công nợ đến hạn, xác minh chuyển khoản và hóa đơn điện tử."
+        description="Hộp thư đầu việc tổng hợp theo nhóm nghiệp vụ: phê duyệt phiếu chi, thực chi, hoàn tiền, xác minh chuyển khoản và hóa đơn điện tử."
         actions={
           <>
             <Link

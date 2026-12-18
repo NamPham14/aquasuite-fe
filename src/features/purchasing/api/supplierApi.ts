@@ -65,7 +65,6 @@ export const supplierApi = baseApi.injectEndpoints({
       invalidatesTags: [
         { type: 'Supplier', id: 'LIST' },
         { type: 'PurchaseOrder', id: 'SUPPLIERS' },
-        { type: 'SupplierPayable', id: 'LIST' },
       ],
     }),
 
@@ -80,7 +79,6 @@ export const supplierApi = baseApi.injectEndpoints({
         { type: 'Supplier', id },
         { type: 'Supplier', id: 'LIST' },
         { type: 'PurchaseOrder', id: 'SUPPLIERS' },
-        { type: 'SupplierPayable', id: 'LIST' },
       ],
     }),
 
@@ -99,7 +97,6 @@ export const supplierApi = baseApi.injectEndpoints({
         { type: 'Supplier', id: 'LIST' },
         { type: 'PurchaseOrder', id: 'SUPPLIERS' },
         { type: 'PurchaseOrder', id: 'LIST' },
-        { type: 'SupplierPayable', id: 'LIST' },
       ],
     }),
 

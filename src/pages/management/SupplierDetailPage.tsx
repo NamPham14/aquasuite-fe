@@ -13,7 +13,6 @@ import {
   MapPin,
   Phone,
   User,
-  WalletCards,
 } from 'lucide-react'
 import { useAuth } from '../../features/iam/hooks/useAuth'
 import {
@@ -37,7 +36,6 @@ export function SupplierDetailPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const canManage = hasAnyRole(user?.roles, ['SHOP_OWNER', 'ACCOUNTANT'])
-  const canViewPayables = hasAnyRole(user?.roles, ['SHOP_OWNER', 'ACCOUNTANT'])
 
   const { data: supplier, isLoading, error } = useGetSupplierDetailQuery(id, { skip: !id })
   const [isEditOpen, setIsEditOpen] = useState(false)
@@ -100,12 +98,6 @@ export function SupplierDetailPage() {
             <Button type="button" variant="secondary" onClick={() => navigate('/app/purchase-orders/new')}>
               <ClipboardList className="h-4 w-4" />
               <span>Tạo đơn mua (PO)</span>
-            </Button>
-          )}
-          {canViewPayables && (
-            <Button type="button" variant="secondary" onClick={() => navigate('/app/accounts-payable')}>
-              <WalletCards className="h-4 w-4" />
-              <span>Công nợ NCC</span>
             </Button>
           )}
           {canManage && (
