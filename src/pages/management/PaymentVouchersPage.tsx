@@ -1589,6 +1589,7 @@ function VoucherFormModal({
       customerId: prefill.customerId,
       orderId: prefill.orderId,
       linkedRefundTransactionId: prefill.linkedRefundTransactionId,
+      sourceGoodsReceiptId: prefill.sourceGoodsReceiptId,
       cashAccountId,
       targetCashAccountId: isInternalTransfer ? targetCashAccountId : undefined,
       paymentMethod,

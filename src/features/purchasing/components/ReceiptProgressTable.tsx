@@ -1,3 +1,4 @@
+import { useGetPaymentVoucherByGoodsReceiptQuery } from '../../finance/api/paymentVoucherApi'
 import { ArrowDownToLine, Banknote, CheckCircle2, Clock, Eye, FileDown, Loader2 } from 'lucide-react'
 import type {
   PurchaseOrderItemResponse,
@@ -214,15 +215,7 @@ export function ReceiptProgressTable({
                               </button>
                             )}
                             {canPay && onCreatePaymentVoucher && (
-                              <button
-                                type="button"
-                                onClick={() => onCreatePaymentVoucher(rc)}
-                                className="inline-flex items-center gap-1.5 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition-colors cursor-pointer"
-                                title={`Lập phiếu chi thanh toán NCC cho phiếu nhập ${rc.receiptCode}`}
-                              >
-                                <Banknote className="w-3.5 h-3.5" />
-                                Lập phiếu chi
-                              </button>
+                              <ReceiptPaymentButton receipt={rc} onCreate={onCreatePaymentVoucher} />
                             )}
                           </div>
                         </td>
@@ -237,4 +230,19 @@ export function ReceiptProgressTable({
       </div>
     </div>
   )
+}
+
+function ReceiptPaymentButton({ receipt, onCreate }: { receipt: PurchaseOrderReceiptItemResponse; onCreate: (receipt: PurchaseOrderReceiptItemResponse) => void }) {
+  const { data, isLoading, isError } = useGetPaymentVoucherByGoodsReceiptQuery(receipt.goodsReceiptId)
+  if (isLoading || isError) return <span className="text-xs text-slate-500">{isError ? 'Không kiểm tra được phiếu chi' : 'Đang kiểm tra phiếu chi...'}</span>
+  if (data) return <span className="text-xs text-emerald-700">Đã lập phiếu chi: {data.voucherCode}</span>
+  return <button
+                                type="button"
+                                onClick={() => onCreate(receipt)}
+                                className="inline-flex items-center gap-1.5 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100 transition-colors cursor-pointer"
+                                title={`Lập phiếu chi thanh toán NCC cho phiếu nhập ${receipt.receiptCode}`}
+                              >
+                                <Banknote className="w-3.5 h-3.5" />
+                                Lập phiếu chi
+                              </button>
 }
