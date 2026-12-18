@@ -27,13 +27,13 @@ export function buildAutoReplenishmentSelection(
 ): Record<string, SelectedReplenishmentLine> {
   const next: Record<string, SelectedReplenishmentLine> = { ...existingSelection }
   for (const c of candidates) {
-    if (!c.coveredByIncoming && !next[c.variantId]) {
+    if (c.suggestedQty > 0 && !c.coveredByIncoming && !next[c.variantId]) {
       next[c.variantId] = {
         variantId: c.variantId,
         sku: c.sku,
         productName: c.productName || c.variantName,
         unit: c.unit || 'cái',
-        quantity: c.suggestedQty > 0 ? c.suggestedQty : 1,
+        quantity: c.suggestedQty,
         coveredByIncoming: c.coveredByIncoming,
       }
     }
@@ -58,9 +58,7 @@ export function toggleReplenishmentSelection(
       quantity:
         qtyOverride && qtyOverride > 0
           ? qtyOverride
-          : candidate.suggestedQty > 0
-            ? candidate.suggestedQty
-            : 1,
+          : Math.max(0, candidate.suggestedQty),
       coveredByIncoming: candidate.coveredByIncoming,
     }
   }

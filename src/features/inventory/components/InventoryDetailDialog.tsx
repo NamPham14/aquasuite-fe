@@ -27,6 +27,7 @@ import type {
 export type InventoryDetailTab = 'history' | 'po'
 
 interface InventoryDetailDialogProps {
+  onOrder: (variantId: string) => void
   item: InventoryListItem
   initialTab?: InventoryDetailTab
   canReceiveStock?: boolean
@@ -120,6 +121,7 @@ export function InventoryDetailDialog({
   initialTab = 'history',
   canReceiveStock = false,
   onClose,
+  onOrder,
   onOpenReceivePo,
 }: InventoryDetailDialogProps) {
   const navigate = useNavigate()
@@ -183,7 +185,7 @@ export function InventoryDetailDialog({
 
   const handleCreatePoForSku = () => {
     onClose()
-    navigate(`/app/purchase-orders/new?variantIds=${encodeURIComponent(item.variantId)}`)
+    onOrder(item.variantId)
   }
 
   const handleNavigateOrder = (orderId: string) => {

@@ -8,6 +8,7 @@ export type PurchaseOrderStatus =
   | 'CANCELLED'
 
 export interface CreatePurchaseOrderItemRequest {
+  unitCost?: number | null
   variantId: string
   quantity: number
 }
@@ -43,6 +44,8 @@ export interface ClosePurchaseOrderRequest {
 }
 
 export interface PurchaseOrderItemResponse {
+  productId?: string
+  linkedToSupplier?: boolean
   poItemId: string
   variantId: string
   sku: string
@@ -167,6 +170,7 @@ export interface RestockPrefillCandidateSupplier {
 }
 
 export interface RestockPrefillItemSupplierOption {
+  priceSource?: 'PURCHASE_ORDER' | 'SUPPLIER' | null
   supplierId: string
   supplierCode: string
   supplierName: string
@@ -174,6 +178,7 @@ export interface RestockPrefillItemSupplierOption {
 }
 
 export interface RestockPrefillItem {
+  referenceCost?: number | null
   variantId: string
   sku: string
   productName: string
@@ -235,4 +240,14 @@ export interface ReplenishmentCandidate {
   suggestedQty: number
   linkedToSupplier: boolean
   coveredByIncoming: boolean
+}
+
+export interface RestockLine {
+  sku: RestockPrefillItem
+  quantity: number
+}
+
+export interface RestockPreview {
+  groups: { supplierId: string; supplierName: string; items: RestockLine[] }[]
+  unassignedItems: RestockLine[]
 }
