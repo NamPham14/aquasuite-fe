@@ -15,6 +15,7 @@ import {
   useGetOrderModificationRequestQuery,
   useGetOrderModificationRequestsQuery,
   useRecordOrderModificationTaxResultMutation,
+  useCompleteRefundOnlyCancellationMutation,
   useRejectOrderModificationRequestMutation,
   useSendOrderModificationResultEmailMutation,
 } from '../../features/sales/api/orderModificationRequestApi.ts'
@@ -90,11 +91,12 @@ function OrderModificationRequestList() {
   const [type, setType] = useState<'' | OrderModificationRequestType>('')
   const [status, setStatus] = useState<'' | OrderModificationRequestStatus>('')
   const [showCreate, setShowCreate] = useState(false)
+  const [page, setPage] = useState(1)
   const { user } = useAuth()
   const roles = user?.roles ?? []
   const canCreate = roles.includes('SALES_STAFF') || roles.includes('SHOP_OWNER')
   const requestsQuery = useGetOrderModificationRequestsQuery(
-    { page: 1, size: 100 },
+    { page, size: 100 },
     { refetchOnFocus: true, refetchOnReconnect: true },
   )
   const ordersQuery = useGetSalesOrdersQuery({ page: 1, size: 100 })
@@ -129,6 +131,7 @@ function OrderModificationRequestList() {
       }
     />
 
+    <p className="text-xs text-aqs-ink-muted">Số đếm và bộ lọc áp dụng cho trang đang hiển thị.</p>
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <ManagementStatCard label={STATUS_LABEL.PENDING_REVIEW} value={stats.PENDING_REVIEW} tone="warning" active={status === 'PENDING_REVIEW'} onClick={() => setStatus(status === 'PENDING_REVIEW' ? '' : 'PENDING_REVIEW')} />
       <ManagementStatCard label={STATUS_LABEL.PENDING_CANCEL} value={stats.PENDING_CANCEL} tone="accent" active={status === 'PENDING_CANCEL'} onClick={() => setStatus(status === 'PENDING_CANCEL' ? '' : 'PENDING_CANCEL')} />
@@ -148,10 +151,15 @@ function OrderModificationRequestList() {
     <ManagementPanel
       headingId="omr-list-heading"
       title="Danh sách yêu cầu đổi / hủy đơn"
-      description={`Hiển thị ${visible.length} / ${requestsQuery.data?.totalElements ?? 0} yêu cầu đã tải.`}
+      description={`Trang ${page}: ${visible.length} yêu cầu hiển thị · Tổng ${requestsQuery.data?.totalElements ?? 0} yêu cầu.`}
       busy={requestsQuery.isFetching}
     >
       {requestsQuery.isError ? <div className="p-5"><ErrorBox error={requestsQuery.error} /></div> : requestsQuery.isLoading ? <p className="p-8 text-center text-sm text-aqs-ink-muted">Đang tải yêu cầu…</p> : <div className="overflow-x-auto"><table className="min-w-[1080px] w-full text-sm"><thead className="border-b border-aqs-border bg-aqs-surface-subtle text-left text-xs font-semibold text-aqs-ink-muted"><tr><th className="px-4 py-3">Mã yêu cầu</th><th className="px-4 py-3">Đơn / khách</th><th className="px-4 py-3">Loại yêu cầu</th><th className="px-4 py-3">Lý do yêu cầu</th><th className="px-4 py-3 text-right">Giá trị đơn</th><th className="px-4 py-3">Trạng thái</th><th className="px-4 py-3">Ngày gửi</th><th className="px-4 py-3 text-right">Thao tác</th></tr></thead><tbody className="divide-y divide-aqs-border">{visible.map((request) => { const order = orders.get(request.orderId); return <tr key={request.id} className="align-top transition-colors hover:bg-aqs-surface-subtle/60"><td className="px-4 py-3"><CodeChip title={request.id}>{shortId(request.id)}</CodeChip></td><td className="px-4 py-3"><Link to={`/app/orders/${request.orderId}`} className="font-semibold text-aqs-accent hover:underline">{order?.orderCode ?? shortId(request.orderId)}</Link><p className="mt-1 text-xs text-aqs-ink-muted">{order?.customerName ?? shortId(request.customerId)}{order?.customerPhone ? ` · ${order.customerPhone}` : ''}</p>{order?.quotationId && <Link className="mt-1 inline-block text-xs text-aqs-ink-muted hover:text-aqs-accent hover:underline" to={`/app/quotations/${order.quotationId}`}>Từ báo giá {order.quotationCode ?? ''}</Link>}</td><td className="px-4 py-3 font-medium text-aqs-ink">{TYPE_LABEL[request.requestType]}</td><td className="max-w-[260px] px-4 py-3 text-xs leading-5 text-aqs-ink-muted"><span className="line-clamp-3">{request.customerReason}</span></td><td className="px-4 py-3 text-right font-semibold tabular-nums text-aqs-ink">{order ? money(order.totalAmount) : '—'}</td><td className="px-4 py-3"><StatusBadge tone={statusTone(request.requestStatus)}>{STATUS_LABEL[request.requestStatus]}</StatusBadge><p className="mt-1 text-xs text-aqs-ink-muted">Đơn: {order?.orderStatus ?? 'Tra cứu chi tiết'}</p></td><td className="px-4 py-3 text-xs tabular-nums text-aqs-ink-muted">{dateTime(request.createdAt)}</td><td className="px-4 py-3 text-right"><Link className={secondaryButton} to={`/app/order-modification-requests/${request.id}`}><Eye className="h-4 w-4" />Xem chi tiết</Link></td></tr>})}</tbody></table>{!visible.length && <p className="p-10 text-center text-sm text-aqs-ink-muted">Không có yêu cầu nào khớp bộ lọc hiện tại.</p>}</div>}
+      {(requestsQuery.data?.totalPages ?? 0) > 1 && <div className="flex items-center justify-end gap-3 border-t border-aqs-border p-3 text-sm">
+        <button type="button" className={secondaryButton} disabled={page <= 1 || requestsQuery.isFetching} onClick={() => setPage(page - 1)}>Trang trước</button>
+        <span>Trang {page} / {requestsQuery.data?.totalPages}</span>
+        <button type="button" className={secondaryButton} disabled={page >= (requestsQuery.data?.totalPages ?? 1) || requestsQuery.isFetching} onClick={() => setPage(page + 1)}>Trang sau</button>
+      </div>}
     </ManagementPanel>
     <ActivityLogPanel operational entityType="ORDER_MODIFICATION_REQUEST" title="Nhật ký hoạt động" description="Các quyết định duyệt, từ chối, ghi kết quả hóa đơn và email kết quả được lưu tự động." emptyMessage="Chưa có hoạt động xử lý yêu cầu đổi / hủy đơn nào được ghi nhận." />
     {showCreate && <CreateRequestDialog onClose={() => setShowCreate(false)} onSuccess={() => setShowCreate(false)} />}
@@ -177,6 +185,7 @@ function OrderModificationRequestDetail({ requestId }: { requestId: string }) {
   const [decision, setDecision] = useState<'approve' | 'reject' | null>(null)
   const [recordTax, setRecordTax] = useState(false)
   const [sendEmail, { isLoading: isSendingEmail }] = useSendOrderModificationResultEmailMutation()
+  const [completeRefundOnly, completeRefundOnlyState] = useCompleteRefundOnlyCancellationMutation()
   const roles = user?.roles ?? []
   const isAccountant = roles.includes('ACCOUNTANT')
   const canReview = roles.includes('SALES_STAFF') || roles.includes('SHOP_OWNER')
@@ -193,7 +202,8 @@ function OrderModificationRequestDetail({ requestId }: { requestId: string }) {
   const errorNotices = errorNoticesQuery.data ?? []
   const refundPaid = !request.refundTransactionId || refundVoucherQuery.data?.status === 'PAID'
   const hasComplianceNotice = errorNotices.length > 0
-  const showGuidedStepper = request.requestType !== 'ADDRESS_CHANGE' && (pendingTax || request.requestStatus === 'APPROVED')
+  const refundOnlyCancellation = !request.originalInvoiceId && (request.requestType === 'ITEM_CHANGE' || (request.requestType === 'FULL_CANCELLATION' && Boolean(request.refundTransactionId)))
+  const showGuidedStepper = !refundOnlyCancellation && request.requestType !== 'ADDRESS_CHANGE' && (pendingTax || request.requestStatus === 'APPROVED')
 
   return <main className="mx-auto w-full max-w-[1260px] space-y-4 pb-12">
     <header className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm"><button type="button" className={`${secondaryButton} mb-3`} onClick={() => navigate('/app/order-modification-requests')}><ChevronLeft className="h-4 w-4" />Danh sách yêu cầu</button><div className="flex flex-wrap items-start justify-between gap-3"><div><nav className="mb-1 text-xs text-slate-500">Bán hàng <span className="mx-1 text-slate-300">/</span> Yêu cầu đổi / hủy đơn <span className="mx-1 text-slate-300">/</span><span className="font-semibold text-sky-700">Chi tiết</span></nav><h1 className="text-xl font-extrabold text-slate-900">Chi tiết yêu cầu {shortId(request.id)}</h1><p className="mt-1 text-sm text-slate-500">{TYPE_LABEL[request.requestType]} · gửi {dateTime(request.createdAt)}</p></div><span className={`rounded-full px-3 py-1.5 text-xs font-bold ring-1 ${statusClass(request.requestStatus)}`}>{STATUS_LABEL[request.requestStatus]}</span></div></header>
@@ -285,7 +295,7 @@ function OrderModificationRequestDetail({ requestId }: { requestId: string }) {
 
     <section className="grid gap-4 xl:grid-cols-2">
       <Panel title="Đơn hàng & khách hàng"><dl className="grid gap-3 sm:grid-cols-2"><Info label="Mã đơn" value={order?.orderCode ?? shortId(request.orderId)} link={`/app/orders/${request.orderId}`} /><Info label="Khách hàng" value={order?.customerName ?? shortId(request.customerId)} /><Info label="Trạng thái đơn" value={order?.orderStatus ?? 'Đang tải…'} /><Info label="Tình trạng thanh toán" value={paymentsQuery.data ? `${paymentsQuery.data.paymentStatus} · đã xác minh ${money(paymentsQuery.data.verifiedPaid)}` : 'Đang tải…'} /><Info label="Tổng giá trị đơn" value={order ? money(order.totalAmount) : 'Đang tải…'} /><Info label="Báo giá nguồn" value={order?.quotationCode ?? 'Không có'} link={order?.quotationId ? `/app/quotations/${order.quotationId}` : undefined} /><Info label="Địa chỉ giao hiện tại" value={order?.deliveryAddress ?? '—'} wide /></dl></Panel>
-      <Panel title="Nội dung yêu cầu"><dl className="grid gap-3 sm:grid-cols-2"><Info label="Loại yêu cầu" value={TYPE_LABEL[request.requestType]} /><Info label="Người gửi" value={shortId(request.requestedBy)} /><Info label="Lý do" value={request.customerReason} wide /><Info label="Địa chỉ giao đề nghị" value={request.requestedDeliveryAddress ?? 'Không áp dụng / chưa được duyệt'} wide /><Info label="Ghi chú quyết định" value={request.decisionNote ?? 'Chưa có'} wide /><Info label="Chênh lệch sau xử lý" value={request.priceDifference == null ? 'Chưa tính' : money(request.priceDifference)} /><Info label="Đơn thay thế" value={shortId(request.replacementOrderId)} link={request.replacementOrderId ? `/app/orders/${request.replacementOrderId}` : undefined} /></dl>{request.items.length > 0 && <div className="mt-4 overflow-x-auto"><h3 className="mb-2 text-sm font-bold text-slate-800">Dòng hàng yêu cầu thay đổi</h3><table className="min-w-[600px] w-full text-xs"><thead className="bg-slate-50 text-left text-slate-500"><tr><th className="p-2">Thao tác</th><th className="p-2">Biến thể gốc</th><th className="p-2">Biến thể đề nghị</th><th className="p-2 text-right">SL gốc</th><th className="p-2 text-right">SL mới</th></tr></thead><tbody className="divide-y divide-slate-100">{request.items.map((item) => <tr key={item.id}><td className="p-2 font-semibold">{item.changeAction}</td><td className="p-2 font-mono">{shortId(item.originalVariantId)}</td><td className="p-2 font-mono">{shortId(item.requestedVariantId)}</td><td className="p-2 text-right">{item.originalQuantity}</td><td className="p-2 text-right">{item.requestedQuantity ?? '—'}</td></tr>)}</tbody></table></div>}</Panel>
+      <Panel title="Nội dung yêu cầu"><dl className="grid gap-3 sm:grid-cols-2"><Info label="Loại yêu cầu" value={TYPE_LABEL[request.requestType]} /><Info label="Người gửi" value={shortId(request.requestedBy)} /><Info label="Lý do" value={request.customerReason} wide /><Info label="Địa chỉ giao đề nghị" value={request.requestedDeliveryAddress ?? 'Không áp dụng / chưa được duyệt'} wide /><Info label="Ghi chú quyết định" value={request.decisionNote ?? 'Chưa có'} wide /><Info label="Chênh lệch sau xử lý" value={request.priceDifference == null ? 'Chưa tính' : money(request.priceDifference)} /><Info label="Đơn thay thế" value={shortId(request.replacementOrderId)} link={request.replacementOrderId ? `/app/orders/${request.replacementOrderId}` : undefined} /></dl>{request.items.length > 0 && <div className="mt-4 overflow-x-auto"><h3 className="mb-2 text-sm font-bold text-slate-800">Dòng hàng yêu cầu thay đổi</h3><table className="min-w-[600px] w-full text-xs"><thead className="bg-slate-50 text-left text-slate-500"><tr><th className="p-2">Thao tác</th><th className="p-2">Biến thể gốc</th><th className="p-2">Biến thể đề nghị</th><th className="p-2 text-right">SL gốc</th><th className="p-2 text-right">SL mới</th></tr></thead><tbody className="divide-y divide-slate-100">{request.items.map((item) => <tr key={item.id}><td className="p-2 font-semibold">{item.changeAction}</td><td className="p-2 font-mono">{shortId(item.originalVariantId)}</td><td className="p-2 font-mono">{item.approvedSku ?? shortId(item.requestedVariantId)}{item.approvedUnitPrice != null && <span className="block text-slate-500">Giá duyệt: {money(item.approvedUnitPrice)}</span>}</td><td className="p-2 text-right">{item.originalQuantity}</td><td className="p-2 text-right">{item.requestedQuantity ?? '—'}</td></tr>)}</tbody></table></div>}</Panel>
       <Panel title="Hóa đơn cửa hàng"><p className="mb-3 text-xs text-slate-500">Yêu cầu đổi / hủy đơn chỉ khóa tạm thời hoặc chờ kết quả xử lý; việc lập và phát hành hóa đơn vẫn thực hiện tại mục Hóa đơn bán hàng.</p>{invoicesQuery.isLoading ? <p className="text-sm text-slate-500">Đang tải hóa đơn…</p> : invoices.length ? <div className="space-y-2">{invoices.map((invoice) => <div key={invoice.invoiceId} className={`rounded-lg border p-3 ${invoice.invoiceId === request.originalInvoiceId ? 'border-orange-300 bg-orange-50/40' : 'border-slate-200'}`}><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-mono text-sm font-bold text-slate-800">{invoice.invoiceCode}</p><p className="mt-1 text-xs text-slate-500">Đợt {invoice.batchNo} · {invoice.status} · {money(invoice.totalAmount)}</p></div><span className="text-xs font-semibold text-slate-600">{invoice.lockedByModificationRequest ? 'Đang khóa chờ xử lý yêu cầu đổi / hủy' : invoice.editable ? 'Có thể chỉnh sửa' : 'Đã khóa'}</span></div></div>)}</div> : <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">Đơn chưa có hóa đơn cửa hàng.</p>}</Panel>
       <Panel title="Phiếu xuất kho & giao hàng"><p className="mb-3 text-xs text-slate-500">Danh sách tra cứu theo đơn hàng; luồng xử lý yêu cầu đổi / hủy không tự động hủy hay tạo phiếu giao mới.</p>{deliveriesQuery.isLoading ? <p className="text-sm text-slate-500">Đang tải phiếu giao…</p> : deliveries.length ? <div className="space-y-2">{deliveries.map((delivery) => <Link key={delivery.deliveryId} to={`/app/deliveries/${delivery.deliveryId}`} className="block rounded-lg border border-slate-200 p-3 hover:border-sky-300 hover:bg-sky-50"><div className="flex justify-between gap-3"><span className="font-mono font-bold text-sky-800">{delivery.deliveryCode}</span><span className="text-xs font-semibold text-slate-700">{deliveryStatuses[delivery.deliveryStatus]}</span></div><p className="mt-1 text-xs text-slate-500">Phiếu xuất theo hóa đơn {shortId(delivery.salesInvoiceId)} · {delivery.deliveryAddress}</p></Link>)}</div> : <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-500">Chưa có phiếu xuất kho hoặc phiếu giao hàng cho đơn này.</p>}</Panel>
     </section>
@@ -327,8 +337,13 @@ function OrderModificationRequestDetail({ requestId }: { requestId: string }) {
         <Link to={`/app/orders/${request.orderId}`} className={secondaryButton}><ReceiptText className="h-4 w-4" />Mở đơn & hóa đơn</Link>
         {pendingReview && canReview && <><button type="button" onClick={() => setDecision('reject')} className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-rose-300 bg-white px-3 text-xs font-semibold text-rose-700 hover:bg-rose-50"><X className="h-4 w-4" />Từ chối</button>{canApprove ? <button type="button" onClick={() => setDecision('approve')} className={primaryButton}><Check className="h-4 w-4" />Duyệt yêu cầu</button> : <span className="self-center text-xs text-slate-500">Đổi hàng hoặc hủy đơn thuộc quyền duyệt của Chủ cửa hàng.</span>}</>}
         {pendingReview && !canReview && <p className="self-center text-xs text-slate-500">Kế toán chỉ ghi nhận kết quả hóa đơn/hoàn tiền sau khi yêu cầu đã được duyệt.</p>}
-        {pendingTax && isAccountant && <button type="button" onClick={() => setRecordTax(true)} className={primaryButton}><FileText className="h-4 w-4" />Ghi kết quả hóa đơn</button>}
-        {pendingTax && !isAccountant && <p className="self-center text-xs text-orange-700">Đang chờ Kế toán ghi kết quả hóa đơn điều chỉnh/thay thế và hoàn tiền (nếu có).</p>}
+        {pendingTax && isAccountant && refundOnlyCancellation ? (
+          <button type="button" className={primaryButton} disabled={!refundPaid || completeRefundOnlyState.isLoading}
+            onClick={async () => { try { await completeRefundOnly(request.id).unwrap(); toast.success('Đã hoàn tất yêu cầu.') } catch (error) { toast.error(normalizeApiError(error).message) } }}>
+            {request.requestType === 'FULL_CANCELLATION' ? 'Hoàn tất hủy đơn' : 'Hoàn tất thay đổi'}
+          </button>
+        ) : pendingTax && isAccountant && <button type="button" onClick={() => setRecordTax(true)} className={primaryButton}><FileText className="h-4 w-4" />Ghi kết quả hóa đơn</button>}
+        {pendingTax && !isAccountant && <p className="self-center text-xs text-orange-700">{refundOnlyCancellation ? 'Đang chờ Kế toán kiểm tra hoàn tiền và hoàn tất yêu cầu.' : 'Đang chờ Kế toán ghi kết quả hóa đơn điều chỉnh/thay thế và hoàn tiền (nếu có).'}</p>}
         {canEmail && <button type="button" disabled={isSendingEmail} onClick={async () => { try { await sendEmail(request.id).unwrap(); toast.success('Đã tiếp nhận yêu cầu gửi email kết quả.') } catch (error) { toast.error(normalizeApiError(error).message) } }} className={secondaryButton}><Mail className="h-4 w-4" />{isSendingEmail ? 'Đang gửi…' : 'Gửi email kết quả'}</button>}
       </div>
     </section>
@@ -386,13 +401,14 @@ function TaxResultDialog({ request, invoices, onClose, onSuccess }: { request: O
 
 function CreateRequestDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
   const [orderId, setOrderId] = useState('')
+  const [orderPage, setOrderPage] = useState(1)
   const [requestType, setRequestType] = useState<OrderModificationRequestType>('ADDRESS_CHANGE')
   const [customerReason, setCustomerReason] = useState('')
   const [requestedDeliveryAddress, setRequestedDeliveryAddress] = useState('')
   const [items, setItems] = useState<CreateOrderModificationItemPayload[]>([])
   const [create, createState] = useCreateOrderModificationRequestMutation()
-  const ordersQuery = useGetSalesOrdersQuery({ page: 1, size: 100 })
-  const processingOrders = useMemo(() => (ordersQuery.data?.items ?? []).filter((order) => order.orderStatus === 'PROCESSING'), [ordersQuery.data])
+  const ordersQuery = useGetSalesOrdersQuery({ page: orderPage, size: 100 })
+  const processingOrders = useMemo(() => (ordersQuery.data?.items ?? []).filter((order) => order.orderStatus === 'PROCESSING' || order.orderStatus === 'PENDING_CONFIRMATION'), [ordersQuery.data])
   const selectedOrderQuery = useGetSalesOrderByIdQuery(orderId, { skip: !orderId || requestType !== 'ITEM_CHANGE' })
   const orderItems = selectedOrderQuery.data?.items ?? []
 
@@ -424,12 +440,17 @@ function CreateRequestDialog({ onClose, onSuccess }: { onClose: () => void; onSu
   return <ManagementDialog title="Tạo yêu cầu đổi / hủy đơn" onClose={onClose} closeDisabled={createState.isLoading} size="wide">
     <form onSubmit={submit} className="space-y-4 p-5">
       <p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-900">Tiếp nhận yêu cầu từ khách hoặc nhà thầu. Hệ thống sẽ chuyển phiếu cho quản lý duyệt.</p>
-      <label className="block text-sm font-semibold text-slate-700">Đơn hàng (trạng thái PROCESSING) *
+      <label className="block text-sm font-semibold text-slate-700">Đơn hàng (chờ xác nhận hoặc đang xử lý) *
         <select required value={orderId} onChange={(event) => { setOrderId(event.target.value); setItems([]) }} className={managementFieldClass}>
-          <option value="">Chọn đơn hàng đang xử lý…</option>
+          <option value="">Chọn đơn hàng…</option>
           {processingOrders.map((order) => <option key={order.orderId} value={order.orderId}>{order.orderCode} · {order.customerName}</option>)}
         </select>
       </label>
+      {(ordersQuery.data?.totalPages ?? 0) > 1 && <div className="flex items-center gap-3 text-sm">
+        <button type="button" className={secondaryButton} disabled={orderPage <= 1 || ordersQuery.isFetching} onClick={() => { setOrderId(''); setItems([]); setOrderPage(orderPage - 1) }}>Trang trước</button>
+        <span>Trang {orderPage} / {ordersQuery.data?.totalPages}</span>
+        <button type="button" className={secondaryButton} disabled={orderPage >= (ordersQuery.data?.totalPages ?? 1) || ordersQuery.isFetching} onClick={() => { setOrderId(''); setItems([]); setOrderPage(orderPage + 1) }}>Trang sau</button>
+      </div>}
       <label className="block text-sm font-semibold text-slate-700">Loại yêu cầu *
         <select value={requestType} onChange={(event) => { setRequestType(event.target.value as OrderModificationRequestType); setItems([]) }} className={managementFieldClass}>
           <option value="ADDRESS_CHANGE">Đổi địa chỉ giao hàng</option>

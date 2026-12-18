@@ -109,6 +109,19 @@ export const orderModificationRequestApi = baseApi.injectEndpoints({
         { type: 'AuditLog', id: `ORDER_MODIFICATION_REQUEST:${requestId}` },
       ],
     }),
+    completeRefundOnlyCancellation: builder.mutation<OrderModificationRequestResponse, string>({
+      query: (requestId) => ({ url: `/sales/order-modification-requests/${requestId}/complete-refund-only`, method: 'POST' }),
+      transformResponse: (response) => dataOf<OrderModificationRequestResponse>(response),
+      invalidatesTags: (result, _error, requestId) => [
+        { type: 'SalesOrder', id: 'MODIFICATION_REQUEST_LIST' },
+        { type: 'SalesOrder', id: `MODIFICATION_REQUEST-${requestId}` },
+        { type: 'SalesOrder', id: 'LIST' },
+        { type: 'SalesOrder', id: 'ME_LIST' },
+        ...(result?.orderId ? [{ type: 'SalesOrder' as const, id: result.orderId }, { type: 'StockReservation' as const, id: result.orderId }] : []),
+        'SalesInvoice', 'OrderPayment', 'CustomerDebt', 'Delivery',
+        { type: 'AuditLog', id: `ORDER_MODIFICATION_REQUEST:${requestId}` },
+      ],
+    }),
     sendOrderModificationResultEmail: builder.mutation<void, string>({
       query: (requestId) => ({ url: `/sales/order-modification-requests/${requestId}/send-result-email`, method: 'POST' }),
       invalidatesTags: (_result, _error, requestId) => [
@@ -148,6 +161,7 @@ export const {
   useApproveOrderModificationRequestMutation,
   useRejectOrderModificationRequestMutation,
   useRecordOrderModificationTaxResultMutation,
+  useCompleteRefundOnlyCancellationMutation,
   useSendOrderModificationResultEmailMutation,
   useCreateOrderModificationRequestMutation,
   useCreateMyOrderModificationRequestMutation,

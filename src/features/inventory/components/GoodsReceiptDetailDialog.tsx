@@ -345,14 +345,8 @@ export function GoodsReceiptDetailDialog({
               >
                 Đóng
               </Button>
-              {canCreatePaymentVoucher && receipt.status === 'CONFIRMED' && receipt.totalAmount > 0 && (
-                isCheckingVoucher ? (
-                  <span className="text-xs text-slate-500">Đang kiểm tra phiếu chi...</span>
-                ) : isVoucherError ? (
-                  <span className="text-xs text-red-600">Không kiểm tra được phiếu chi</span>
-                ) : paymentVoucher ? (
-                  <span className="text-xs text-emerald-700">Đã lập phiếu chi: {paymentVoucher.voucherCode}</span>
-                ) : (
+              {canCreatePaymentVoucher && receipt.status === 'CONFIRMED' && receipt.totalAmount > 0 &&
+                !isCheckingVoucher && !isVoucherError && !paymentVoucher && (
                 <Button
                   type="button"
                   variant="secondary"
@@ -379,7 +373,6 @@ export function GoodsReceiptDetailDialog({
                 >
                   Lập phiếu chi NCC
                 </Button>
-                )
               )}
               <Button
                 type="button"
