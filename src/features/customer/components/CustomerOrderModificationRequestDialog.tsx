@@ -1,3 +1,4 @@
+import { EMPTY_ORDER_MESSAGE, orderStatusLabel, removesAllOrderItems } from '../../sales/lib/orderModificationValidation.ts'
 import { useState, type FormEvent } from 'react'
 import { ArrowLeftRight, MapPin, Plus, Send, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -77,7 +78,7 @@ export function CustomerOrderModificationRequestDialog({
     event.preventDefault()
     if (!order) return
     if (order.orderStatus !== 'PROCESSING' && order.orderStatus !== 'PENDING_CONFIRMATION') {
-      setValidationMessage('Chỉ gửi yêu cầu với đơn hàng đang chờ xác nhận hoặc đang xử lý.')
+      setValidationMessage(`Đơn hàng đang ở trạng thái ${orderStatusLabel(order.orderStatus)}, không thể gửi yêu cầu đổi/hủy.`)
       return
     }
     if (effectiveRequestType === 'ITEM_CHANGE' && order.orderStatus === 'PENDING_CONFIRMATION'
@@ -132,6 +133,10 @@ export function CustomerOrderModificationRequestDialog({
         setValidationMessage('Kiểm tra lại số lượng hoặc sản phẩm thay thế đã chọn.')
         return
       }
+      if (removesAllOrderItems(order.items, items)) {
+        setValidationMessage(EMPTY_ORDER_MESSAGE)
+        return
+      }
       requestItems = items.map((item) => ({
         orderItemId: item.orderItemId,
         changeAction: item.changeAction,
@@ -155,7 +160,10 @@ export function CustomerOrderModificationRequestDialog({
         toast.success(`Đã gửi yêu cầu ${REQUEST_TYPE_LABEL[receipt.requestType].toLowerCase()} cho đơn ${order.orderCode}.`)
         onClose()
       })
-      .catch((error: unknown) => toast.error(normalizeApiError(error).message))
+      .catch((error: unknown) => {
+        const apiError = normalizeApiError(error)
+        toast.error(apiError.errors?.[0]?.message || apiError.message)
+      })
   }
 
   return (
@@ -177,7 +185,7 @@ export function CustomerOrderModificationRequestDialog({
         </div>
       ) : order.orderStatus !== 'PROCESSING' && order.orderStatus !== 'PENDING_CONFIRMATION' ? (
         <div className="p-8 text-center text-sm text-[#854D0E]">
-          Đơn hàng không còn ở trạng thái chờ xác nhận hoặc đang xử lý nên không thể gửi yêu cầu.
+          Đơn hàng đang ở trạng thái {orderStatusLabel(order.orderStatus)} nên không thể gửi yêu cầu đổi/hủy.
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-5 p-5 sm:p-6">

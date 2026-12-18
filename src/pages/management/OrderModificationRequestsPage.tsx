@@ -1,3 +1,4 @@
+import { EMPTY_ORDER_MESSAGE, removesAllOrderItems } from '../../features/sales/lib/orderModificationValidation.ts'
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Check, ChevronLeft, Eye, FileText, Mail, Plus, ReceiptText, Search, Send, Wallet, X } from 'lucide-react'
@@ -161,7 +162,7 @@ function OrderModificationRequestList() {
         <button type="button" className={secondaryButton} disabled={page >= (requestsQuery.data?.totalPages ?? 1) || requestsQuery.isFetching} onClick={() => setPage(page + 1)}>Trang sau</button>
       </div>}
     </ManagementPanel>
-    <ActivityLogPanel operational entityType="ORDER_MODIFICATION_REQUEST" title="Nhật ký hoạt động" description="Các quyết định duyệt, từ chối, ghi kết quả hóa đơn và email kết quả được lưu tự động." emptyMessage="Chưa có hoạt động xử lý yêu cầu đổi / hủy đơn nào được ghi nhận." />
+    {roles.includes('SHOP_OWNER') && <ActivityLogPanel operational entityType="ORDER_MODIFICATION_REQUEST" title="Nhật ký hoạt động" description="Các quyết định duyệt, từ chối, ghi kết quả hóa đơn và email kết quả được lưu tự động." emptyMessage="Chưa có hoạt động xử lý yêu cầu đổi / hủy đơn nào được ghi nhận." />}
     {showCreate && <CreateRequestDialog onClose={() => setShowCreate(false)} onSuccess={() => setShowCreate(false)} />}
   </ManagementPageShell>
 }
@@ -347,7 +348,7 @@ function OrderModificationRequestDetail({ requestId }: { requestId: string }) {
         {canEmail && <button type="button" disabled={isSendingEmail} onClick={async () => { try { await sendEmail(request.id).unwrap(); toast.success('Đã tiếp nhận yêu cầu gửi email kết quả.') } catch (error) { toast.error(normalizeApiError(error).message) } }} className={secondaryButton}><Mail className="h-4 w-4" />{isSendingEmail ? 'Đang gửi…' : 'Gửi email kết quả'}</button>}
       </div>
     </section>
-    <ActivityLogPanel entityType="ORDER_MODIFICATION_REQUEST" entityId={request.id} title="Nhật ký hoạt động" description="Lịch sử xử lý yêu cầu đổi / hủy đơn, được ghi nhận tự động sau khi giao dịch nghiệp vụ hoàn tất." />
+    {roles.includes('SHOP_OWNER') && <ActivityLogPanel entityType="ORDER_MODIFICATION_REQUEST" entityId={request.id} title="Nhật ký hoạt động" description="Lịch sử xử lý yêu cầu đổi / hủy đơn, được ghi nhận tự động sau khi giao dịch nghiệp vụ hoàn tất." />}
     {decision && <DecisionDialog request={request} mode={decision} onClose={() => setDecision(null)} onSuccess={() => setDecision(null)} />}
     {recordTax && <TaxResultDialog request={request} invoices={invoices} onClose={() => setRecordTax(false)} onSuccess={() => setRecordTax(false)} />}
   </main>
@@ -421,6 +422,10 @@ function CreateRequestDialog({ onClose, onSuccess }: { onClose: () => void; onSu
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!orderId || !customerReason.trim()) return
+    if (requestType === 'ITEM_CHANGE' && orderItems.length > 0 && removesAllOrderItems(orderItems, items)) {
+      toast.error(EMPTY_ORDER_MESSAGE)
+      return
+    }
     const payload: CreateOrderModificationRequestPayload = {
       orderId,
       requestType,
@@ -433,7 +438,8 @@ function CreateRequestDialog({ onClose, onSuccess }: { onClose: () => void; onSu
       toast.success('Đã tạo yêu cầu đổi / hủy đơn.')
       onSuccess()
     } catch (error) {
-      toast.error(normalizeApiError(error).message)
+      const apiError = normalizeApiError(error)
+      toast.error(apiError.errors?.[0]?.message || apiError.message)
     }
   }
 
@@ -490,7 +496,7 @@ function CreateRequestDialog({ onClose, onSuccess }: { onClose: () => void; onSu
         </div>)}
       </div>}
       <label className="block text-sm font-semibold text-slate-700">Lý do từ khách hàng *
-        <textarea required maxLength={2000} value={customerReason} onChange={(event) => setCustomerReason(event.target.value)} className={`${managementFieldClass} min-h-24`} placeholder="Ghi rõ lý do khách hoặc nhà thầu yêu cầu thay đổi" />
+        <textarea required maxLength={1000} value={customerReason} onChange={(event) => setCustomerReason(event.target.value)} className={`${managementFieldClass} min-h-24`} placeholder="Ghi rõ lý do khách hoặc nhà thầu yêu cầu thay đổi" />
       </label>
       <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
         <button type="button" className={secondaryButton} onClick={onClose} disabled={createState.isLoading}>Hủy</button>

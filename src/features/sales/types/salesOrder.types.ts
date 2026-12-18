@@ -258,7 +258,7 @@ export interface OrderPaymentSummaryResponse {
 // =================== SALES INVOICES (DRAFT -> ISSUED) ===================
 
 export type SalesInvoiceStatus = 'DRAFT' | 'ISSUED' | 'CANCELLED'
-export type SalesInvoiceType = 'STORE' | 'PROJECT'
+export type SalesInvoiceType = 'STORE' | 'PROJECT' | 'INTERNAL_REPLACEMENT'
 
 export interface SalesInvoiceItemResponse {
   invoiceItemId: string
@@ -281,6 +281,7 @@ export interface SalesInvoiceResponse {
   orderCode: string
   customerId: string
   invoiceType: SalesInvoiceType | string
+  originalInvoiceId?: string | null
   status: SalesInvoiceStatus | string
   batchNo: number
   batchName?: string | null

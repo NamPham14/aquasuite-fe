@@ -48,6 +48,7 @@ export * from './schemas/onlineCheckout.schema'
 export * from './api/onlineCheckoutApi'
 export * from './hooks/useOnlineCheckout'
 export * from './components/PayosCheckoutPanel'
+export { getOnlineOrderNotice } from './lib/onlineOrderPresentation'
 
 // Order Modification Requests (UC-26)
 export * from './api/orderModificationRequestApi'
