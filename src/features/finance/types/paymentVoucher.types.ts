@@ -271,6 +271,7 @@ export interface CreatePaymentVoucherRequest {
   recipientAddress?: string
   recipientBankName?: string
   recipientBankAccount?: string
+  bankReferenceNo?: string
   reason: string
   attachedDocCount?: number
   attachedDocRefs?: string

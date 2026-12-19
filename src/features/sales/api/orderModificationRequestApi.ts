@@ -35,7 +35,7 @@ function dataOf<T>(response: unknown): T {
   return typeof value === 'object' && value !== null && 'data' in value && value.data !== undefined ? value.data : value as T
 }
 
-/** UC-26: review requests only. Request submission remains the UC-20/Order boundary. */
+/** Review requests only. Request submission remains the order boundary. */
 export const orderModificationRequestApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getOrderModificationRequests: builder.query<PageResponse<OrderModificationRequestResponse>, { page?: number; size?: number }>({

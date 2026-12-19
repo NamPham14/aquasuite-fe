@@ -50,6 +50,6 @@ export * from './hooks/useOnlineCheckout'
 export * from './components/PayosCheckoutPanel'
 export { getOnlineOrderNotice } from './lib/onlineOrderPresentation'
 
-// Order Modification Requests (UC-26)
+// Order Modification Requests
 export * from './api/orderModificationRequestApi'
 export * from './types/orderModificationRequest.types'

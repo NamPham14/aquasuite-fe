@@ -47,6 +47,7 @@ import {
   useConfirmPaymentVoucherPaidMutation,
   useCreateCashAccountMutation,
   useCreatePaymentVoucherMutation,
+  useCreatePaidGoodsReceiptVoucherMutation,
   useGetCashAccountLedgerQuery,
   useGetCashAccountsQuery,
   useGetPaymentVoucherByIdQuery,
@@ -1326,7 +1327,7 @@ export function PaymentVouchersPage() {
   )
 }
 
-function VoucherFormModal({
+export function VoucherFormModal({
   prefill,
   activeCashAccounts,
   isShopOwner,
@@ -1508,11 +1509,13 @@ function VoucherFormModal({
   }
 
   const [createVoucher, createState] = useCreatePaymentVoucherMutation()
+  const [createPaidGoodsReceiptVoucher, createPaidGoodsReceiptState] = useCreatePaidGoodsReceiptVoucherMutation()
   const [updateVoucher, updateState] = useUpdatePaymentVoucherMutation()
   const [approveVoucher, approveState] = useApprovePaymentVoucherMutation()
   const [confirmPaid, confirmPaidState] = useConfirmPaymentVoucherPaidMutation()
   const saving =
     createState.isLoading ||
+    createPaidGoodsReceiptState.isLoading ||
     updateState.isLoading ||
     approveState.isLoading ||
     confirmPaidState.isLoading
@@ -1611,6 +1614,14 @@ function VoucherFormModal({
         const res = await updateVoucher({ id: prefill.voucherId, body: payload }).unwrap()
         toast.success('Đã cập nhật phiếu chi nháp.', { className: OPERATIONAL_TOAST_CLASS })
         onSaved(res)
+      } else if (isGrnLocked) {
+        const paid = await createPaidGoodsReceiptVoucher({
+          ...payload,
+          idempotencyKey,
+          bankReferenceNo: instantBankRef.trim() || undefined,
+        }).unwrap()
+        toast.success('Đã tạo phiếu chi và xác nhận thực chi.', { className: OPERATIONAL_TOAST_CLASS })
+        onSaved(paid)
       } else {
         const created = await createVoucher({
           ...payload,
@@ -1658,6 +1669,8 @@ function VoucherFormModal({
         submitLabel={
           prefill.mode === 'edit'
             ? 'Lưu thay đổi'
+            : isGrnLocked
+              ? 'Xác nhận chi'
             : isShopOwner && approveAndPayNow
               ? 'Tạo & Xác nhận chi ngay'
               : submitImmediately
@@ -1982,7 +1995,7 @@ function VoucherFormModal({
             Tính vào chi phí báo cáo kết quả kinh doanh
           </label>
 
-          {prefill.mode === 'create' && (
+          {prefill.mode === 'create' && !isGrnLocked && (
             <div className="flex flex-wrap items-center gap-4">
               <label className="inline-flex cursor-pointer items-center gap-2 font-medium text-aqs-ink">
                 <input
@@ -2013,7 +2026,7 @@ function VoucherFormModal({
           )}
         </div>
 
-        {prefill.mode === 'create' && isShopOwner && approveAndPayNow && paymentMethod === 'BANK_TRANSFER' && (
+        {prefill.mode === 'create' && (isGrnLocked || (isShopOwner && approveAndPayNow)) && paymentMethod === 'BANK_TRANSFER' && (
           <ManagementFormField id="vf-instantBankRef" label="Mã tham chiếu chuyển khoản ngân hàng (tùy chọn)">
             <input
               id="vf-instantBankRef"

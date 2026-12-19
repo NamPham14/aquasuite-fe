@@ -108,6 +108,17 @@ export const paymentVoucherApi = baseApi.injectEndpoints({
           : []),
       ],
     }),
+    createPaidGoodsReceiptVoucher: builder.mutation<PaymentVoucherDetailResponse, CreatePaymentVoucherRequest>({
+      query: (body) => ({ url: '/finance/payment-vouchers/goods-receipt/confirm-paid', method: 'POST', body }),
+      transformResponse: dataOf<PaymentVoucherDetailResponse>,
+      invalidatesTags: (res, _err, body) => [
+        { type: 'PaymentVoucher', id: 'LIST' },
+        { type: 'PaymentVoucher', id: 'STATS' },
+        { type: 'PaymentVoucher', id: `GRN-${body.sourceGoodsReceiptId}` },
+        { type: 'CashAccount', id: 'LIST' },
+        ...(res?.cashAccountId ? [{ type: 'CashAccount' as const, id: `LEDGER-${res.cashAccountId}` }] : []),
+      ],
+    }),
     updatePaymentVoucher: builder.mutation<PaymentVoucherDetailResponse, { id: string; body: UpdatePaymentVoucherRequest }>({
       query: ({ id, body }) => ({ url: `/finance/payment-vouchers/${id}`, method: 'PUT', body }),
       transformResponse: dataOf<PaymentVoucherDetailResponse>,
@@ -204,6 +215,7 @@ export const {
   useGetPaymentVoucherByRefundQuery,
   useGetPaymentVoucherByGoodsReceiptQuery,
   useCreatePaymentVoucherMutation,
+  useCreatePaidGoodsReceiptVoucherMutation,
   useUpdatePaymentVoucherMutation,
   useSubmitPaymentVoucherMutation,
   useApprovePaymentVoucherMutation,
