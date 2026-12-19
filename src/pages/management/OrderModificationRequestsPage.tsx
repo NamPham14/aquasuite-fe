@@ -217,10 +217,10 @@ function OrderModificationRequestDetail({ requestId }: { requestId: string }) {
           <span className="text-xs text-aqs-ink-faint">Thực hiện lần lượt từ Bước 1 đến Bước 3 để hoàn tất yêu cầu</span>
         </div>
         <div className="grid gap-3 md:grid-cols-3">
-          {/* Bước 1: Hoàn tiền khách (UC-26) */}
+          {/* Bước 1: Hoàn tiền khách */}
           <div className={`rounded-lg border p-3 ${refundPaid ? 'border-emerald-200 bg-emerald-50/50' : 'border-amber-200 bg-amber-50/60'}`}>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-aqs-ink">Bước 1 · Chi hoàn tiền (UC-26)</span>
+              <span className="text-xs font-bold text-aqs-ink">Bước 1 · Chi hoàn tiền</span>
               <StatusBadge tone={refundPaid ? 'positive' : 'warning'}>
                 {!request.refundTransactionId ? 'Không phát sinh' : refundPaid ? 'Đã thực chi' : 'Chờ chi tiền'}
               </StatusBadge>
@@ -305,7 +305,7 @@ function OrderModificationRequestDetail({ requestId }: { requestId: string }) {
     <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       {request.refundTransactionId ? (
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
-          <span className="font-semibold text-slate-900">Phiếu chi hoàn tiền (UC-26):</span>
+          <span className="font-semibold text-slate-900">Phiếu chi hoàn tiền:</span>
           {refundVoucherQuery.isLoading ? (
             <span className="text-slate-500">Đang kiểm tra phiếu chi liên kết…</span>
           ) : refundVoucherQuery.data ? (
@@ -341,7 +341,7 @@ function OrderModificationRequestDetail({ requestId }: { requestId: string }) {
         {pendingReview && !canReview && <p className="self-center text-xs text-slate-500">Kế toán chỉ ghi nhận kết quả hóa đơn/hoàn tiền sau khi yêu cầu đã được duyệt.</p>}
         {pendingTax && isAccountant && refundOnlyCancellation ? (
           <button type="button" className={primaryButton} disabled={!refundPaid || completeRefundOnlyState.isLoading}
-            onClick={async () => { try { await completeRefundOnly(request.id).unwrap(); toast.success('Đã hoàn tất yêu cầu.') } catch (error) { toast.error(normalizeApiError(error).message) } }}>
+            onClick={async () => { try { await completeRefundOnly(request.id).unwrap(); toast.success('Đã hoàn tất yêu cầu.'); navigate('/app/order-modification-requests', { replace: true }) } catch (error) { toast.error(normalizeApiError(error).message) } }}>
             {request.requestType === 'FULL_CANCELLATION' ? 'Hoàn tất hủy đơn' : 'Hoàn tất thay đổi'}
           </button>
         ) : pendingTax && isAccountant && <button type="button" onClick={() => setRecordTax(true)} className={primaryButton}><FileText className="h-4 w-4" />Ghi kết quả hóa đơn</button>}
