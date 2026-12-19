@@ -78,6 +78,11 @@ export const paymentVoucherApi = baseApi.injectEndpoints({
       transformResponse: dataOf<RefundCandidateResponse[]>,
       providesTags: [{ type: 'PaymentVoucher', id: 'REFUND_CANDIDATES' }],
     }),
+    getPaymentVoucherByGoodsReceipt: builder.query<PaymentVoucherListItemResponse | null, string>({
+      query: (receiptId) => `/finance/payment-vouchers/by-goods-receipt/${receiptId}`,
+      transformResponse: (response: ApiResponse<PaymentVoucherListItemResponse | null>) => response.data ?? null,
+      providesTags: [{ type: 'PaymentVoucher', id: 'LIST' }],
+    }),
     getPaymentVoucherById: builder.query<PaymentVoucherDetailResponse, string>({
       query: (id) => `/finance/payment-vouchers/${id}`,
       transformResponse: dataOf<PaymentVoucherDetailResponse>,
@@ -197,6 +202,7 @@ export const {
   useGetPaymentVoucherByIdQuery,
   useLazyGetPaymentVoucherByIdQuery,
   useGetPaymentVoucherByRefundQuery,
+  useGetPaymentVoucherByGoodsReceiptQuery,
   useCreatePaymentVoucherMutation,
   useUpdatePaymentVoucherMutation,
   useSubmitPaymentVoucherMutation,

@@ -251,6 +251,7 @@ export interface RefundCandidateResponse {
 }
 
 export interface CreatePaymentVoucherRequest {
+  sourceGoodsReceiptId?: string
   idempotencyKey: string
   voucherBook?: string
   voucherCategory: PaymentVoucherCategory

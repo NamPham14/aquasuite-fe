@@ -226,6 +226,22 @@ test('recordOrderModificationTaxResult calls POST /sales/order-modification-requ
   store.dispatch(baseApi.util.resetApiState())
 })
 
+test('accountant completes refund-only cancellation through the dedicated endpoint', async () => {
+  let capturedUrl = ''
+  let capturedMethod = ''
+  globalThis.fetch = async (input: RequestInfo | URL) => {
+    capturedUrl = input instanceof Request ? input.url : String(input)
+    capturedMethod = input instanceof Request ? input.method : 'GET'
+    return new Response(JSON.stringify({ data: { id: 'req-1', orderId: 'ord-1', requestStatus: 'APPROVED' } }),
+      { headers: { 'Content-Type': 'application/json' } })
+  }
+  const store = storeForRoles(['ACCOUNTANT'])
+  await store.dispatch(orderModificationRequestApi.endpoints.completeRefundOnlyCancellation.initiate('req-1')).unwrap()
+  assert.ok(capturedUrl.endsWith('/req-1/complete-refund-only'))
+  assert.equal(capturedMethod, 'POST')
+  store.dispatch(baseApi.util.resetApiState())
+})
+
 test('sendOrderModificationResultEmail calls POST /sales/order-modification-requests/:id/send-result-email', async () => {
   let capturedUrl = ''
   globalThis.fetch = async (input: RequestInfo | URL) => {

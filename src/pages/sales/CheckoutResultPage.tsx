@@ -14,6 +14,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Tag,
+  XCircle,
 } from 'lucide-react'
 import { useAuth } from '../../features/iam/hooks/useAuth.ts'
 import { formatDateTime, formatVnd } from '../../shared/lib/money.ts'
@@ -22,6 +23,7 @@ import {
   useGetOnlineOrderDetailQuery,
   useGetSalesCatalogItemsQuery,
   useOnlineCheckout,
+  getOnlineOrderNotice,
   type OnlineOrderCheckoutResponse,
   type OnlineOrderItemResponse,
 } from '../../features/sales'
@@ -354,6 +356,13 @@ export function CheckoutResultPage() {
   }
 
   const isPaid = order.paymentStatus === 'PAID'
+  const isCancelled = order.orderStatus === 'CANCELLED'
+  const codNotice = getOnlineOrderNotice(
+    order.orderStatus,
+    order.paymentMethod,
+    order.paymentStatus,
+    order.orderCode,
+  )
   const formatOrderStatusLabel = (status?: string) => {
     if (status === 'PENDING_CONFIRMATION') return 'Chờ xác nhận'
     if (status === 'PROCESSING') return 'Chờ giao hàng'
@@ -396,13 +405,27 @@ export function CheckoutResultPage() {
         <div className="flex items-center gap-2.5">
           <span
             className={`inline-flex items-center gap-1.5 border px-3.5 py-2 text-[11px] uppercase tracking-[0.12em] font-semibold ${
-              isPaid
+              isCancelled
+                ? 'border-[#E5B8B8] bg-[#FEF2F2] text-[#991B1B]'
+                : isPaid
                 ? 'border-[#C6DDD0] bg-[#EEF5F1] text-[#245C42]'
                 : 'border-[#E6D3B3] bg-[#FAF5EB] text-[#854D0E]'
             }`}
           >
-            {isPaid ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
-            <span>{isPaid ? 'ĐÃ THANH TOÁN' : 'CHƯA THANH TOÁN'}</span>
+            {isCancelled ? (
+              <XCircle className="h-3.5 w-3.5" />
+            ) : isPaid ? (
+              <CheckCircle2 className="h-3.5 w-3.5" />
+            ) : (
+              <Clock className="h-3.5 w-3.5" />
+            )}
+            <span>
+              {isCancelled
+                ? 'ĐƠN ĐÃ HỦY'
+                : isPaid
+                  ? 'ĐÃ THANH TOÁN'
+                  : 'CHƯA THANH TOÁN'}
+            </span>
           </span>
           <button
             type="button"
@@ -416,7 +439,19 @@ export function CheckoutResultPage() {
         </div>
       </div>
 
-      {order.paymentMethod === 'BANK_TRANSFER' ? (
+      {isCancelled ? (
+        <div className="border border-[#E5B8B8] bg-[#FEF2F2] p-5 flex items-start gap-3.5">
+          <XCircle className="h-5 w-5 text-[#991B1B] shrink-0 mt-0.5" />
+          <div className="text-xs text-[#7F1D1D] space-y-1">
+            <p className="font-semibold text-sm">{codNotice.title}</p>
+            <p className="leading-relaxed">
+              {order.paymentStatus === 'PAID'
+                ? <>Đơn hàng <strong className="font-mono">{order.orderCode}</strong> đã được hủy. Khoản thanh toán đã ghi nhận trước đó không còn thuộc đơn hàng đang hoạt động.</>
+                : <>Đơn hàng <strong className="font-mono">{order.orderCode}</strong> đã được hủy. Đơn không còn hiệu lực; không phát sinh yêu cầu thanh toán tiền mặt hoặc thanh toán PayOS mới.</>}
+            </p>
+          </div>
+        </div>
+      ) : order.paymentMethod === 'BANK_TRANSFER' ? (
         <PayosCheckoutPanel
           order={order}
           isVerifying={isVerifyingPayos}
@@ -425,13 +460,19 @@ export function CheckoutResultPage() {
           onRefreshLink={() => handleRefreshPayosLink(order.orderId)}
         />
       ) : (
-        <div className="border border-[#C6DDD0] bg-[#EEF5F1] p-5 flex items-start gap-3.5">
+        <div
+          className={
+            codNotice.tone === 'warning'
+              ? 'border border-[#E6D3B3] bg-[#FAF5EB] p-5 flex items-start gap-3.5'
+              : codNotice.tone === 'neutral'
+                ? 'border border-[#D6D1C7] bg-[#FAF9F6] p-5 flex items-start gap-3.5'
+                : 'border border-[#C6DDD0] bg-[#EEF5F1] p-5 flex items-start gap-3.5'
+          }
+        >
           <CheckCircle2 className="h-5 w-5 text-[#245C42] shrink-0 mt-0.5" />
           <div className="text-xs text-[#1E4734] space-y-1">
-            <p className="font-semibold text-sm">Đặt hàng thanh toán khi nhận hàng thành công!</p>
-            <p className="leading-relaxed">
-              Đơn hàng <strong className="font-mono">{order.orderCode}</strong> đang ở trạng thái {formatOrderStatusLabel(order.orderStatus)}. Bạn sẽ thanh toán tiền mặt khi nhận hàng.
-            </p>
+            <p className="font-semibold text-sm">{codNotice.title}</p>
+            <p className="leading-relaxed">{codNotice.message}</p>
           </div>
         </div>
       )}

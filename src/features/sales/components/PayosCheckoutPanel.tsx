@@ -9,6 +9,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Smartphone,
+  XCircle,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatVnd } from '../../../shared/lib/money.ts'
@@ -40,10 +41,16 @@ export function PayosCheckoutPanel({
 
   const payos = order.payosPayment
   const isPaid = order.paymentStatus === 'PAID' || payos?.status === 'PAID'
+  const isCancelled = order.orderStatus === 'CANCELLED'
   const isExpiredOrCancelled = payos?.status === 'EXPIRED' || payos?.status === 'CANCELLED'
   const checkoutUrl = payos?.checkoutUrl ?? ''
   const returnUrl = `${window.location.origin}/checkout/result?orderId=${order.orderId}`
-  const showEmbedded = !embeddedClosed && !isPaid && !isExpiredOrCancelled && Boolean(checkoutUrl)
+  const showEmbedded =
+    !isCancelled &&
+    !embeddedClosed &&
+    !isPaid &&
+    !isExpiredOrCancelled &&
+    Boolean(checkoutUrl)
 
   const { open, exit } = usePayOS({
     RETURN_URL: returnUrl,
@@ -102,19 +109,41 @@ export function PayosCheckoutPanel({
 
   // Tự động kiểm tra trạng thái thanh toán từ Backend mỗi 5 giây khi đơn PayOS chưa thanh toán
   useEffect(() => {
-    if (isPaid || !payos?.payosOrderCode) {
+    if (isCancelled || isPaid || !payos?.payosOrderCode) {
       return
     }
     const timer = window.setInterval(() => {
       void onVerifyRef.current(true)
     }, 5000)
     return () => window.clearInterval(timer)
-  }, [isPaid, payos?.payosOrderCode])
+  }, [isCancelled, isPaid, payos?.payosOrderCode])
 
   const handleCopy = (label: string, value: string | null | undefined) => {
     if (!value) return
     void navigator.clipboard.writeText(value)
     toast.success(`Đã sao chép ${label}`)
+  }
+
+  if (isCancelled) {
+    return (
+      <div className="border border-[#E5B8B8] bg-[#FEF2F2] p-6 sm:p-8">
+        <div className="flex items-start gap-4">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center border border-[#E5B8B8] bg-white text-[#991B1B]">
+            <XCircle className="h-5 w-5" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="font-editorial text-xl font-normal text-[#7F1D1D]">
+              Đơn hàng đã được hủy
+            </h3>
+            <p className="text-xs text-[#991B1B]">
+              {isPaid
+                ? 'Khoản thanh toán PayOS đã ghi nhận trước đó không thuộc đơn hàng đang hoạt động.'
+                : 'Link thanh toán PayOS của đơn không còn hiệu lực. Không cần thực hiện thanh toán thêm.'}
+            </p>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   if (!payos) {

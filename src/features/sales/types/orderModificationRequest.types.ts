@@ -11,6 +11,8 @@ export interface OrderModificationRequestItemResponse {
   originalQuantity: number
   requestedQuantity?: number | null
   unitPriceSnapshot: number
+  approvedUnitPrice?: number | null
+  approvedSku?: string | null
   createdAt: string
 }
 

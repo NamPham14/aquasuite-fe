@@ -13,6 +13,7 @@ import {
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useAuth } from '../../iam/hooks/useAuth'
+import { useGetPaymentVoucherByGoodsReceiptQuery } from '../../finance/api/paymentVoucherApi'
 import { ManagementDialog } from '../../../shared/ui/ManagementDialog'
 import { Button } from '../../../shared/ui/Button'
 import { formatVnd } from '../../../shared/lib/money'
@@ -61,6 +62,11 @@ export function GoodsReceiptDetailDialog({
     goodsReceiptId,
     { skip: !goodsReceiptId },
   )
+  const { data: paymentVoucher, isFetching: isCheckingVoucher, isError: isVoucherError } =
+    useGetPaymentVoucherByGoodsReceiptQuery(goodsReceiptId, {
+      skip: !goodsReceiptId || !canCreatePaymentVoucher,
+      refetchOnMountOrArgChange: true,
+    })
   const [downloadPdf, { isLoading: isExportingPdf }] = useDownloadGoodsReceiptPdfMutation()
 
   const handleExportPdf = async () => {
@@ -339,7 +345,8 @@ export function GoodsReceiptDetailDialog({
               >
                 Đóng
               </Button>
-              {canCreatePaymentVoucher && receipt.status === 'CONFIRMED' && receipt.totalAmount > 0 && (
+              {canCreatePaymentVoucher && receipt.status === 'CONFIRMED' && receipt.totalAmount > 0 &&
+                !isCheckingVoucher && !isVoucherError && !paymentVoucher && (
                 <Button
                   type="button"
                   variant="secondary"

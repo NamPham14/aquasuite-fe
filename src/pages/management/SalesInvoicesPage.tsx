@@ -76,6 +76,7 @@ const ADAPTER_PROVIDERS: readonly { value: EInvoiceAdapterProvider; label: strin
   { value: 'MANUAL_SANDBOX', label: 'Sandbox / Mô phỏng nội bộ' },
 ]
 const PAGE_SIZE = 15
+const HIDE_EINVOICE_ISSUE_ACTION = true
 
 type ActiveInvoiceModal =
   | { type: 'link'; invoice: SalesInvoiceListItemResponse }
@@ -130,6 +131,7 @@ function invoiceTypeLabel(type: string): string {
   if (upper === 'PROJECT') return 'Đơn công trình'
   if (upper === 'ADJUSTMENT') return 'Hóa đơn Điều chỉnh'
   if (upper === 'REPLACEMENT') return 'Hóa đơn Thay thế'
+  if (upper === 'INTERNAL_REPLACEMENT') return 'Hóa đơn cửa hàng thay thế nội bộ'
   return type || '—'
 }
 
@@ -744,16 +746,20 @@ export function SalesInvoicesPage() {
             )}
             {isAccountant && canIssueEInvoice && (
               <>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  icon={<Send />}
-                  title="Phát hành hóa đơn điện tử qua cổng tích hợp hoặc Sandbox nội bộ"
-                  onClick={() => openIssueAdapterModal(row)}
-                >
-                  Phát hành HĐĐT
-                </Button>
+                {/* Tạm ẩn: gắn mã HĐĐT từ phần mềm ngoài là luồng đang sử dụng.
+                    Đặt HIDE_EINVOICE_ISSUE_ACTION=false để bật lại nút và modal hiện có. */}
+                {!HIDE_EINVOICE_ISSUE_ACTION && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    icon={<Send />}
+                    title="Phát hành hóa đơn điện tử qua cổng tích hợp hoặc Sandbox nội bộ"
+                    onClick={() => openIssueAdapterModal(row)}
+                  >
+                    Phát hành HĐĐT
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="quiet"
@@ -825,7 +831,7 @@ export function SalesInvoicesPage() {
         </Notice>
       ) : (
         <Notice tone="info">
-          Hướng dẫn nhanh: dùng <strong>Phát hành HĐĐT</strong> để ký phát hành trực tiếp qua cổng tích hợp/Sandbox; chỉ dùng <strong>Gắn mã ngoài</strong> nếu bạn đã xuất hóa đơn trên phần mềm khác. Hóa đơn đã ký số không thể hủy theo NĐ 70/2025/NĐ-CP.
+          Hướng dẫn nhanh: dùng <strong>Gắn mã ngoài</strong> nếu bạn đã xuất hóa đơn trên phần mềm khác. Hóa đơn đã ký số không thể hủy theo NĐ 70/2025/NĐ-CP.
         </Notice>
       )}
 
@@ -938,6 +944,7 @@ export function SalesInvoicesPage() {
             <option value="PROJECT">Đơn công trình</option>
             <option value="ADJUSTMENT">Hóa đơn Điều chỉnh</option>
             <option value="REPLACEMENT">Hóa đơn Thay thế</option>
+            <option value="INTERNAL_REPLACEMENT">Hóa đơn cửa hàng thay thế nội bộ</option>
           </ManagementSelect>
         </ManagementFilterBar>
       </ManagementFilterCard>
@@ -1687,7 +1694,7 @@ export function SalesInvoicesPage() {
                 {historyQuery.data.resultingInvoices.length > 0 && (
                   <section className="space-y-2">
                     <h3 className="text-sm font-bold text-aqs-ink">
-                      Hóa đơn Điều chỉnh / Thay thế liên kết ({historyQuery.data.resultingInvoices.length})
+                      Hóa đơn liên quan ({historyQuery.data.resultingInvoices.length})
                     </h3>
                     <div className="space-y-2">
                       {historyQuery.data.resultingInvoices.map((child) => (

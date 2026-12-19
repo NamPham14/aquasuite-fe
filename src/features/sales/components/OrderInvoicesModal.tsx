@@ -206,6 +206,8 @@ export function OrderInvoicesModal({
 
   // Chỉ cho phép nhập sửa sản phẩm ở mode 'edit' để tách biệt rõ với luồng xuất hóa đơn.
   const canEditCurrent = isEditMode && canEditDraft
+  const shownTaxAmount = canEditCurrent ? liveTaxAmount : Number(selectedInvoice?.taxAmount ?? 0)
+  const shownTotalAmount = canEditCurrent ? liveTotalAmount : Number(selectedInvoice?.totalAmount ?? 0)
 
   const canIssueCurrent =
     isIssueMode &&
@@ -496,7 +498,10 @@ export function OrderInvoicesModal({
                     : inv.status === 'CANCELLED'
                       ? 'bg-rose-100 text-rose-700 border-rose-200'
                       : 'bg-sky-100 text-sky-800 border-sky-200'
-                const statusLabel =
+                const wasReplacedInternally = inv.status === 'CANCELLED' && invoices.some((other) =>
+                  other.invoiceType === 'INTERNAL_REPLACEMENT' && other.status !== 'CANCELLED'
+                  && other.originalInvoiceId === inv.invoiceId)
+                const statusLabel = wasReplacedInternally ? 'Đã thay thế nội bộ' :
                   inv.status === 'ISSUED'
                     ? 'Đã xuất HĐ'
                     : inv.status === 'CANCELLED'
@@ -516,7 +521,7 @@ export function OrderInvoicesModal({
                         : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                     }`}
                   >
-                    <span>{inv.batchName || `Đợt ${inv.batchNo}`}</span>
+                    <span>{inv.batchName || `Đợt ${inv.batchNo}`}{inv.invoiceType === 'INTERNAL_REPLACEMENT' ? ' · Thay thế nội bộ' : ''}</span>
                     <span className={`px-1.5 py-0.2 rounded text-[10px] font-semibold border ${statusColor}`}>
                       {statusLabel}
                     </span>
@@ -983,15 +988,15 @@ export function OrderInvoicesModal({
                         <span className="text-rose-600">-{formatMoney(invoiceDiscount)}</span>
                       )}
                     </div>
-                    {effectiveVatRate > 0 && (
+                    {(effectiveVatRate > 0 || shownTaxAmount > 0) && (
                       <div className="flex justify-between text-slate-600">
-                        <span>Thuế VAT ({effectiveVatRate}%):</span>
-                        <span className="font-medium text-slate-900">{formatMoney(liveTaxAmount)}</span>
+                        <span>Thuế VAT{canEditCurrent && effectiveVatRate > 0 ? ` (${effectiveVatRate}%)` : ''}:</span>
+                        <span className="font-medium text-slate-900">{formatMoney(shownTaxAmount)}</span>
                       </div>
                     )}
                     <div className="flex justify-between text-sm font-bold text-slate-900 pt-1 border-t border-slate-200">
                       <span>Tổng hóa đơn:</span>
-                      <span className="text-sky-700">{formatMoney(liveTotalAmount)}</span>
+                      <span className="text-sky-700">{formatMoney(shownTotalAmount)}</span>
                     </div>
                   </div>
                 </div>
