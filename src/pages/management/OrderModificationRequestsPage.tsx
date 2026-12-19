@@ -10,6 +10,7 @@ import { CodeChip, StatusBadge } from '../../shared/ui/Badge.tsx'
 import { SakugaActionButton } from '../../shared/ui/Button.tsx'
 import { ActivityLogPanel } from '../../features/audit'
 import { useAuth } from '../../features/iam/hooks/useAuth.ts'
+import { useGetSalesCatalogItemsQuery } from '../../features/sales/api/salesCatalogApi.ts'
 import {
   useApproveOrderModificationRequestMutation,
   useCreateOrderModificationRequestMutation,
@@ -400,7 +401,7 @@ function TaxResultDialog({ request, invoices, onClose, onSuccess }: { request: O
   return <ManagementDialog title="Ghi kết quả hóa đơn điều chỉnh / thay thế" onClose={onClose} closeDisabled={state.isLoading}><form onSubmit={submit} className="space-y-4 p-5"><p className="rounded-lg bg-orange-50 p-3 text-sm text-orange-800">Chỉ Kế toán thực hiện bước này sau khi thao tác hóa đơn thuế bên ngoài hoàn tất. Nếu hoàn tiền còn chờ xác minh, yêu cầu vẫn giữ trạng thái chờ.</p><label className="block text-sm font-semibold text-slate-700">Mã tra cứu kết quả thuế<input required value={reference} onChange={(event) => setReference(event.target.value)} maxLength={100} className={managementFieldClass} placeholder="Mã hóa đơn điều chỉnh/thay thế hoặc mã tra cứu" /></label><label className="block text-sm font-semibold text-slate-700">Hóa đơn cửa hàng kết quả<select value={invoiceId} onChange={(event) => setInvoiceId(event.target.value)} className={managementFieldClass} required><option value="">Chọn hóa đơn cửa hàng</option>{invoices.map((invoice) => <option key={invoice.invoiceId} value={invoice.invoiceId}>{invoice.invoiceCode} · {invoice.status}</option>)}</select><span className="mt-1 block text-xs font-normal text-slate-500">Nếu hóa đơn thuộc đơn thay thế, nhập UUID ở trường bên dưới và dùng UUID hóa đơn kết quả đã được tạo.</span></label><label className="block text-sm font-semibold text-slate-700">ID đơn thay thế <span className="font-normal text-slate-500">(nếu áp dụng)</span><input value={replacementOrderId} onChange={(event) => setReplacementOrderId(event.target.value)} className={managementFieldClass} placeholder="UUID đơn mới" /></label><div className="flex justify-end gap-2 border-t border-slate-100 pt-4"><button type="button" className={secondaryButton} onClick={onClose} disabled={state.isLoading}>Hủy</button><button type="submit" className={primaryButton} disabled={state.isLoading || !reference.trim() || !invoiceId.trim()}><Send className="h-4 w-4" />{state.isLoading ? 'Đang lưu…' : 'Ghi nhận kết quả'}</button></div></form></ManagementDialog>
 }
 
-function CreateRequestDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
+export function CreateRequestDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
   const [orderId, setOrderId] = useState('')
   const [orderPage, setOrderPage] = useState(1)
   const [requestType, setRequestType] = useState<OrderModificationRequestType>('ADDRESS_CHANGE')
@@ -412,6 +413,8 @@ function CreateRequestDialog({ onClose, onSuccess }: { onClose: () => void; onSu
   const processingOrders = useMemo(() => (ordersQuery.data?.items ?? []).filter((order) => order.orderStatus === 'PROCESSING' || order.orderStatus === 'PENDING_CONFIRMATION'), [ordersQuery.data])
   const selectedOrderQuery = useGetSalesOrderByIdQuery(orderId, { skip: !orderId || requestType !== 'ITEM_CHANGE' })
   const orderItems = selectedOrderQuery.data?.items ?? []
+  const catalogQuery = useGetSalesCatalogItemsQuery(undefined, { skip: requestType !== 'ITEM_CHANGE' || !items.some((item) => item.changeAction === 'SWAP') })
+  const catalogOptions = (catalogQuery.data ?? []).filter((option) => !option.isCombo)
 
   function addItem() { setItems((prev) => [...prev, { orderItemId: '', changeAction: 'REDUCE', requestedQuantity: undefined, requestedVariantId: undefined }]) }
   function removeItem(index: number) { setItems((prev) => prev.filter((_, i) => i !== index)) }
@@ -424,6 +427,12 @@ function CreateRequestDialog({ onClose, onSuccess }: { onClose: () => void; onSu
     if (!orderId || !customerReason.trim()) return
     if (requestType === 'ITEM_CHANGE' && orderItems.length > 0 && removesAllOrderItems(orderItems, items)) {
       toast.error(EMPTY_ORDER_MESSAGE)
+      return
+    }
+    if (requestType === 'ITEM_CHANGE' && items.some((item) => item.changeAction === 'SWAP' &&
+      (!item.requestedVariantId || !catalogOptions.some((option) => option.variantId === item.requestedVariantId) ||
+        orderItems.find((orderItem) => orderItem.orderItemId === item.orderItemId)?.variantId === item.requestedVariantId))) {
+      toast.error('Vui lòng chọn SKU thay thế hợp lệ, khác SKU hiện tại.')
       return
     }
     const payload: CreateOrderModificationRequestPayload = {
@@ -474,13 +483,13 @@ function CreateRequestDialog({ onClose, onSuccess }: { onClose: () => void; onSu
         </div>
         {items.map((item, index) => <div key={index} className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-4">
           <label className="text-xs font-semibold text-slate-700">Dòng hàng *
-            <select required value={item.orderItemId} onChange={(event) => updateItem(index, { orderItemId: event.target.value })} className={managementFieldClass}>
+            <select required value={item.orderItemId} onChange={(event) => updateItem(index, { orderItemId: event.target.value, requestedVariantId: undefined })} className={managementFieldClass}>
               <option value="">Chọn dòng hàng…</option>
               {orderItems.map((oi: { orderItemId: string; variantName?: string; variantCode?: string }) => <option key={oi.orderItemId} value={oi.orderItemId}>{oi.variantName ?? oi.variantCode ?? oi.orderItemId}</option>)}
             </select>
           </label>
           <label className="text-xs font-semibold text-slate-700">Thao tác *
-            <select value={item.changeAction} onChange={(event) => updateItem(index, { changeAction: event.target.value as 'REDUCE' | 'REMOVE' | 'SWAP' })} className={managementFieldClass}>
+            <select value={item.changeAction} onChange={(event) => updateItem(index, { changeAction: event.target.value as 'REDUCE' | 'REMOVE' | 'SWAP', requestedVariantId: undefined, requestedQuantity: undefined })} className={managementFieldClass}>
               <option value="REDUCE">Giảm số lượng</option>
               <option value="REMOVE">Bỏ dòng hàng</option>
               <option value="SWAP">Đổi sang SKU khác</option>
@@ -489,8 +498,12 @@ function CreateRequestDialog({ onClose, onSuccess }: { onClose: () => void; onSu
           {item.changeAction === 'REDUCE' && <label className="text-xs font-semibold text-slate-700">Số lượng mới
             <input type="number" min="0.001" step="0.001" value={item.requestedQuantity ?? ''} onChange={(event) => updateItem(index, { requestedQuantity: Number(event.target.value) || undefined })} className={managementFieldClass} placeholder="SL mới" />
           </label>}
-          {item.changeAction === 'SWAP' && <label className="text-xs font-semibold text-slate-700">Mã biến thể thay thế
-            <input value={item.requestedVariantId ?? ''} onChange={(event) => updateItem(index, { requestedVariantId: event.target.value || undefined })} className={managementFieldClass} placeholder="Mã UUID biến thể mới" />
+          {item.changeAction === 'SWAP' && <label className="text-xs font-semibold text-slate-700">SKU thay thế *
+            <select required value={item.requestedVariantId ?? ''} onChange={(event) => updateItem(index, { requestedVariantId: event.target.value || undefined })} className={managementFieldClass} disabled={catalogQuery.isLoading || catalogQuery.isError}>
+              <option value="">{catalogQuery.isLoading ? 'Đang tải sản phẩm…' : 'Chọn SKU thay thế…'}</option>
+              {catalogOptions.filter((option) => option.variantId !== orderItems.find((orderItem) => orderItem.orderItemId === item.orderItemId)?.variantId).map((option) => <option key={option.variantId} value={option.variantId}>{option.sku} · {option.name} · {money(option.sellingPrice)} · Còn {option.availableStock}</option>)}
+            </select>
+            {catalogQuery.isError && <span className="mt-1 block text-rose-700">Không tải được danh sách SKU. <button type="button" className="underline" onClick={() => void catalogQuery.refetch()}>Thử lại</button></span>}
           </label>}
           <div className="flex items-end"><button type="button" className="inline-flex h-9 items-center gap-1 rounded-md border border-rose-300 bg-white px-2 text-xs font-semibold text-rose-700 hover:bg-rose-50" onClick={() => removeItem(index)}><X className="h-3 w-3" />Xóa</button></div>
         </div>)}
