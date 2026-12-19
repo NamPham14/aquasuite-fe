@@ -13,6 +13,8 @@ Nguồn đối chiếu: BE `docs/contracts/WORK-025-simple-delivery-api.md`,
 | `/app/my-deliveries` | SHIPPER | Danh sách của người đăng nhập, lọc trạng thái/ngày; dạng bảng trên desktop và danh sách trên điện thoại |
 | `/app/deliveries/:id` | ACCOUNTANT, SHOP_OWNER hoặc SHIPPER được gán | Người nhận, hàng, COD, shipper, ghi chú, trạng thái và ảnh; DRAFT có xác nhận xuất/hủy nháp |
 
+Danh sách giao hàng của quản lý và shipper mặc định nhóm theo đơn trong trang hiện tại. Người dùng có thể thu gọn từng nhóm hoặc chuyển về chế độ từng lượt giao. Ở chế độ nhóm, ô chọn tất cả chỉ áp dụng cho các phiếu có thể phân công trong nhóm đó.
+
 Chi tiết đơn hiện có thêm tab **Giao hàng** cho ACCOUNTANT/SHOP_OWNER, dùng danh sách
 lọc theo orderId và dẫn đến chi tiết từng đợt. Không gọi endpoint quản lý cho vai trò khác.
 
