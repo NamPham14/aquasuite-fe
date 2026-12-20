@@ -181,6 +181,7 @@ export interface SalesOrderDetailResponse {
 }
 
 export interface SalesOrderSummaryResponse {
+  hasFailedDelivery?: boolean
   orderId: string
   orderCode: string
   customerId?: string | null

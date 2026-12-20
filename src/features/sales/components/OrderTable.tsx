@@ -144,7 +144,11 @@ export function OrderTable({ orders, isLoading = false }: OrderTableProps) {
                 border: 'border-slate-200',
                 dotColor: 'bg-slate-400',
               }
-              const orderStatusConfig = {
+              const showFailedDelivery = order.orderStatus === 'PROCESSING' && !isInStorePickup && order.hasFailedDelivery
+              const orderStatusConfig = showFailedDelivery ? {
+                ...ORDER_STATUS_CONFIG.CANCELLED,
+                label: 'Giao thất bại',
+              } : {
                 ...baseOrderStatusConfig,
                 label: getOrderStatusLabel(order.orderStatus, isInStorePickup),
               }
