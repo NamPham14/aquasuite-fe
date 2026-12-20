@@ -513,7 +513,7 @@ export function PurchaseOrderEditor({
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-slate-400" />
-              Ngày giao hàng dự kiến
+              Ngày mong muốn nhận
             </label>
             <input
               type="date"

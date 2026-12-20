@@ -389,7 +389,7 @@ export function BulkReplenishmentModal({
                                 {c.coveredByIncoming ? (
                                   <StatusBadge tone="positive">
                                     <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                                    Đang về đủ
+                                    Đang về
                                   </StatusBadge>
                                 ) : (
                                   <StatusBadge tone="warning">

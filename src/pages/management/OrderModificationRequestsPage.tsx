@@ -244,7 +244,7 @@ function OrderModificationRequestDetail({ requestId }: { requestId: string }) {
           {/* Bước 2: HĐĐT Điều chỉnh / Thay thế & Biên bản thỏa thuận (UC-28) */}
           <div className={`rounded-lg border p-3 ${hasComplianceNotice || request.resultingInvoiceId ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/60'}`}>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-aqs-ink">Bước 2 · HĐĐT &amp; Biên bản (UC-28)</span>
+              <span className="text-xs font-bold text-aqs-ink">Bước 2 · HĐĐT &amp; Biên bản</span>
               <StatusBadge tone={hasComplianceNotice || request.resultingInvoiceId ? 'positive' : 'neutral'}>
                 {hasComplianceNotice ? `${errorNotices.length} chứng từ` : request.resultingInvoiceId ? 'Đã gắn HĐ mới' : 'Chờ xử lý HĐĐT'}
               </StatusBadge>

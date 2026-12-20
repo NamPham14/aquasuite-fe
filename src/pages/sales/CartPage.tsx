@@ -114,7 +114,7 @@ export function CartPage() {
       navigate('/login')
       return
     }
-    toast.info('Đang chuyển sang bước Đặt hàng trực tuyến (UC-18)')
+    toast.info('Đang chuyển sang bước Đặt hàng trực tuyến')
     navigate('/checkout')
   }
 
