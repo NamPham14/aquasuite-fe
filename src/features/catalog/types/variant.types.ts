@@ -22,6 +22,8 @@ export interface ProductVariant {
   availableQty?: number | null
   minimumQty?: number | null
   lowStock?: boolean
+  /** Đơn giá lần nhập kho gần nhất; null nếu chưa từng nhập kho hoặc không có quyền xem giá vốn. */
+  lastReceiptCost?: number | null
 }
 
 export interface VariantUpsertRequest {

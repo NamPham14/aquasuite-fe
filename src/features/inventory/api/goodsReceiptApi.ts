@@ -36,6 +36,10 @@ export const goodsReceiptApi = baseApi.injectEndpoints({
         { type: 'PurchaseOrder', id: 'LIST' },
         'Inventory',
         { type: 'SalesCatalog', id: 'LIST' },
+        // Nhập kho tính lại giá vốn SKU: làm mới trang biến thể, nhật ký thay đổi giá và báo cáo dùng giá vốn.
+        'Variant',
+        'AuditLog',
+        'FinancialReport',
       ],
     }),
 
