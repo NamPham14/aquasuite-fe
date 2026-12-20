@@ -66,8 +66,11 @@ function apiError(error: unknown) {
     : 'Không thể hoàn tất thao tác. Vui lòng kiểm tra dữ liệu và thử lại.'
 }
 
+/** Giá vốn bình quân có thể lẻ; hiển thị làm tròn đến đồng. */
+const vndFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 })
+
 function money(value?: number | null) {
-  return value == null ? 'Chưa có giá' : `${new Intl.NumberFormat('vi-VN').format(value)} ₫`
+  return value == null ? 'Chưa có giá' : `${vndFormat.format(value)} ₫`
 }
 
 function statusLabel(status: VariantStatus) {
@@ -110,7 +113,7 @@ function MarginInfo({ costPrice, sellingPrice }: { costPrice?: number | null; se
         <>
           <p className={`whitespace-nowrap text-xs font-semibold ${belowCost ? 'text-red-700' : 'text-sky-800'}`}>
             Lãi: {belowCost ? '−' : '+'}
-            {new Intl.NumberFormat('vi-VN').format(Math.abs(diff))} ₫ · {pct}%
+            {vndFormat.format(Math.abs(diff))} ₫ · {pct}%
           </p>
           {belowCost && (
             <span className="mt-1 inline-block rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">
@@ -118,6 +121,23 @@ function MarginInfo({ costPrice, sellingPrice }: { costPrice?: number | null; se
             </span>
           )}
         </>
+      )}
+    </div>
+  )
+}
+
+function CostInfo({ item }: { item: ProductVariant }) {
+  return (
+    <div className="tabular-nums">
+      {item.costPrice != null ? (
+        <p className="whitespace-nowrap font-semibold text-slate-900">{money(item.costPrice)}</p>
+      ) : (
+        <p className="text-[13px] font-medium italic text-slate-400">Chưa nhập</p>
+      )}
+      {item.lastReceiptCost != null && (
+        <p className="text-xs text-slate-500">
+          Nhập gần nhất: <span className="whitespace-nowrap">{money(item.lastReceiptCost)}</span>
+        </p>
       )}
     </div>
   )
@@ -141,7 +161,7 @@ export function ProductVariantsPage() {
   const [page, setPage] = useState(0)
   const [dialog, setDialog] = useState<DialogState>(null)
 
-  // Phân quyền hiển thị giá nhập / biên lợi nhuận và chức năng quản lý biến thể
+  // Phân quyền hiển thị giá vốn / biên lợi nhuận và chức năng quản lý biến thể
   const { user } = useAuth()
   const userRoles = user?.roles ?? []
   const canViewCost = userRoles.some((r) => r === 'SHOP_OWNER' || r === 'ACCOUNTANT')
@@ -245,7 +265,7 @@ const columns: ManagementTableColumn<ProductVariant>[] = [
     key: 'sku',
     header: 'Mã SKU / Biến thể',
     align: 'left',
-    // Bỏ width cố định hoặc để lớn để cột này tự co giãn bù phần trống khi ẩn cột Giá nhập / Thao tác
+    // Bỏ width cố định hoặc để lớn để cột này tự co giãn bù phần trống khi ẩn cột Giá vốn / Thao tác
     headerClassName: 'min-w-[200px]',
     cell: (item) => (
       <div>
@@ -300,17 +320,10 @@ const columns: ManagementTableColumn<ProductVariant>[] = [
     ? [
         {
           key: 'cost' as const,
-          header: 'Giá nhập',
+          header: 'Giá vốn',
           align: 'right' as const, // Sửa từ 'left' -> 'right' để thẳng hàng với cột Giá bán
           headerClassName: 'w-[11%]',
-          cell: (item: ProductVariant) =>
-            item.costPrice != null ? (
-              <span className="whitespace-nowrap font-semibold tabular-nums text-slate-900">
-                {money(item.costPrice)}
-              </span>
-            ) : (
-              <span className="text-[13px] font-medium italic text-slate-400">Chưa nhập</span>
-            ),
+          cell: (item: ProductVariant) => <CostInfo item={item} />,
         },
       ]
     : []),
@@ -391,7 +404,7 @@ const columns: ManagementTableColumn<ProductVariant>[] = [
     <ManagementPageShell>
       <ManagementPageHeader
         title="Biến thể & Giá"
-        description="Quản lý mã SKU, thuộc tính, giá nhập và giá bán của sản phẩm. SKU là mã duy nhất toàn hệ thống."
+        description="Quản lý mã SKU, thuộc tính, giá vốn và giá bán của sản phẩm. SKU là mã duy nhất toàn hệ thống."
         breadcrumb="Sản phẩm / Biến thể & Giá"
         group="Danh mục sản phẩm"
         icon={<Boxes className="h-5 w-5" />}
@@ -500,7 +513,7 @@ const columns: ManagementTableColumn<ProductVariant>[] = [
           <ManagementSelect id="variant-sort" label="Sắp xếp" value={sortBy} onChange={(value) => { setSortBy(value); setPage(0) }}>
             <option value="default">Mới cập nhật</option>
             <option value="sku">Mã SKU</option>
-            {canViewCost && <option value="costPrice">Giá nhập</option>}
+            {canViewCost && <option value="costPrice">Giá vốn</option>}
             <option value="sellingPrice">Giá bán</option>
             {canViewCost && <option value="profit">Lợi nhuận</option>}
           </ManagementSelect>
@@ -583,9 +596,9 @@ const columns: ManagementTableColumn<ProductVariant>[] = [
                         {item.unit} {item.conversionRate !== 1 ? `· × ${item.conversionRate}` : ''}
                       </dd>
                       {canViewCost && <>
-                        <dt className="font-semibold uppercase tracking-wider text-slate-500">Giá nhập</dt>
-                        <dd className="text-right font-medium text-slate-800">
-                          {item.costPrice != null ? money(item.costPrice) : 'Chưa nhập'}
+                        <dt className="font-semibold uppercase tracking-wider text-slate-500">Giá vốn</dt>
+                        <dd className="text-right">
+                          <CostInfo item={item} />
                         </dd>
                       </>}
                       <dt className="font-semibold uppercase tracking-wider text-slate-500">Giá bán</dt>
@@ -896,7 +909,7 @@ function VariantForm({
       return
     }
     if (data.costPrice != null && data.sellingPrice != null && data.sellingPrice < data.costPrice && !data.acknowledgeBelowCost) {
-      toast.error('Giá bán đang thấp hơn giá nhập. Vui lòng tích xác nhận trước khi lưu.')
+      toast.error('Giá bán đang thấp hơn giá vốn. Vui lòng tích xác nhận trước khi lưu.')
       return
     }
     onSubmit(data)
@@ -991,16 +1004,20 @@ function VariantForm({
 
       <fieldset className="space-y-3 border-t border-slate-100 pt-3.5">
         <legend className="px-1 text-[11.5px] font-bold uppercase tracking-wider text-slate-400">
-          Giá nhập &amp; Giá bán niêm yết
+          Giá vốn &amp; Giá bán niêm yết
         </legend>
         <div className="grid gap-3.5 sm:grid-cols-2">
-          <ManagementFormField id="variant-costPrice" label="Giá nhập (VNĐ)">
+          <ManagementFormField
+            id="variant-costPrice"
+            label="Giá vốn (VNĐ)"
+            hint="Tự tính lại theo bình quân mỗi lần nhập kho."
+          >
             <input
               id="variant-costPrice"
               name="costPrice"
               type="number"
               min="0"
-              step="1"
+              step="0.01"
               value={costInput}
               onChange={(event) => setCostInput(event.target.value)}
               placeholder="0"
@@ -1032,12 +1049,12 @@ function VariantForm({
               Lãi dự kiến mỗi đơn vị:{' '}
               <strong className={`text-sm ${profitDiff < 0 ? 'text-red-700' : 'text-sky-800'}`}>
                 {profitDiff < 0 ? '−' : '+'}
-                {new Intl.NumberFormat('vi-VN').format(Math.abs(profitDiff))} ₫
+                {vndFormat.format(Math.abs(profitDiff))} ₫
               </strong>{' '}
               <span className="text-xs text-slate-500">(biên lãi {profitPct}% trên giá bán)</span>
             </span>
           ) : (
-            <span className="text-slate-500">Nhập cả giá nhập và giá bán để xem lãi dự kiến.</span>
+            <span className="text-slate-500">Nhập cả giá vốn và giá bán để xem lãi dự kiến.</span>
           )}
         </div>
 
@@ -1050,10 +1067,10 @@ function VariantForm({
             />
             <span>
               <strong className="block font-bold text-amber-900">
-                Cảnh báo: Giá bán đang thấp hơn giá nhập (lỗ{' '}
-                {new Intl.NumberFormat('vi-VN').format(Math.abs(profitDiff))} ₫/đơn vị)
+                Cảnh báo: Giá bán đang thấp hơn giá vốn (lỗ{' '}
+                {vndFormat.format(Math.abs(profitDiff))} ₫/đơn vị)
               </strong>
-              Tôi xác nhận giá bán thấp hơn giá nhập và đồng ý lưu mức giá này.
+              Tôi xác nhận giá bán thấp hơn giá vốn và đồng ý lưu mức giá này.
             </span>
           </label>
         )}
@@ -1238,7 +1255,7 @@ function MatrixForm({
       return
     }
     if (hasBelowCost && !acknowledged) {
-      toast.error('Hãy xác nhận cảnh báo có dòng giá bán thấp hơn giá nhập.')
+      toast.error('Hãy xác nhận cảnh báo có dòng giá bán thấp hơn giá vốn.')
       return
     }
 
@@ -1366,7 +1383,7 @@ function MatrixForm({
             <option value="cuộn">cuộn</option>
           </select>
         </ManagementFormField>
-        <ManagementFormField id="matrix-bulk-cost" label="Giá nhập áp cho tất cả (VNĐ)">
+        <ManagementFormField id="matrix-bulk-cost" label="Giá vốn áp cho tất cả (VNĐ)">
           <input
             id="matrix-bulk-cost"
             type="number"
@@ -1408,7 +1425,7 @@ function MatrixForm({
               <th className="px-3 py-2">Màu sắc</th>
               <th className="px-3 py-2">Kích thước</th>
               <th className="px-3 py-2">Mã SKU *</th>
-              <th className="px-3 py-2 text-right">Giá nhập</th>
+              <th className="px-3 py-2 text-right">Giá vốn</th>
               <th className="px-3 py-2 text-right">Giá bán</th>
               <th className="w-9 px-2 py-2" />
             </tr>
@@ -1488,7 +1505,7 @@ function MatrixForm({
             onChange={(event) => setAcknowledged(event.target.checked)}
             className="mt-0.5 h-4 w-4 shrink-0 rounded border-amber-500 accent-amber-700"
           />
-          <span>Tôi xác nhận các dòng có giá bán thấp hơn giá nhập và đồng ý tạo biến thể.</span>
+          <span>Tôi xác nhận các dòng có giá bán thấp hơn giá vốn và đồng ý tạo biến thể.</span>
         </label>
       )}
 

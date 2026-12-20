@@ -18,7 +18,7 @@ function createStore() {
 const mockVariant = {
   id: 'var-001', sku: 'SKU-NEO-WHT-305', variantName: 'Trắng bóng 305mm',
   color: 'Trắng bóng', size: '305mm', unit: 'cái', conversionRate: 1,
-  weight: 0.5, costPrice: 150000, sellingPrice: 220000, status: 'ACTIVE',
+  weight: 0.5, costPrice: 150000.46, lastReceiptCost: 160000, sellingPrice: 220000, status: 'ACTIVE',
   serialTracking: false, onHandQty: 10, availableQty: 8, reservedQty: 2, lowStock: false,
   technicalSpec: null, createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-10T00:00:00Z',
 }
@@ -213,6 +213,10 @@ test('UC-10 ProductVariantsPage: hiển thị nhãn tiếng Việt "Biến thể
   assert.ok(html.includes('Danh sách biến thể (SKU)'), 'Phải hiển thị tiêu đề bảng Danh sách biến thể (SKU)')
   assert.ok(html.includes('Mã SKU / Biến thể'), 'Phải hiển thị cột Mã SKU / Biến thể')
   assert.ok(html.includes('Thêm biến thể'), 'Phải hiển thị nút Thêm biến thể')
+  assert.match(html, /Giá vốn/, 'Chủ cửa hàng thấy cột Giá vốn')
+  assert.match(html, /150\.000 ₫/, 'Giá vốn bình quân hiển thị làm tròn đến đồng')
+  assert.match(html, /Nhập gần nhất:[^₫]*160\.000 ₫/, 'Hiển thị giá nhập gần nhất để đối chiếu PO')
+  assert.match(html, /\+70\.000 ₫/, 'Lãi dự kiến tính theo giá vốn bình quân, làm tròn đến đồng')
   assert.doesNotMatch(html, /UC-\d+/, 'Không được lộ mã UC-* trên giao diện')
   store.dispatch(baseApi.util.resetApiState())
 })

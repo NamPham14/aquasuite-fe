@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import { configureStore } from '@reduxjs/toolkit'
 import { baseApi } from '../src/shared/api/baseApi.ts'
+import { variantApi } from '../src/features/catalog/api/variantApi.ts'
 import { goodsReceiptApi } from '../src/features/inventory/api/goodsReceiptApi.ts'
 
 const originalFetch = globalThis.fetch
@@ -122,6 +123,29 @@ test('createGoodsReceipt gửi POST đúng URL/body và bóc tách data', async 
   assert.equal(result.status, 'CONFIRMED')
   assert.equal(result.receiptCode, 'GRN2611080001')
   assert.equal(result.items?.[0].quantity, 7)
+})
+
+test('createGoodsReceipt làm mới danh sách biến thể đang mở vì giá vốn SKU đã đổi', async () => {
+  const store = createStore()
+  const requests: { url: string; method: string }[] = []
+  mockJson({ data: { content: [], items: [] } }, requests as any)
+
+  const subscription = store.dispatch(
+    variantApi.endpoints.getVariants.initiate({ productId: 'prod-1', page: 0, size: 10 }),
+  )
+  await subscription.unwrap()
+  await store
+    .dispatch(
+      goodsReceiptApi.endpoints.createGoodsReceipt.initiate({
+        purchaseOrderId: 'po-1',
+        items: [{ purchaseOrderItemId: 'poi-1', quantity: 1 }],
+      }),
+    )
+    .unwrap()
+  await Promise.all(store.dispatch(variantApi.util.getRunningQueriesThunk()))
+
+  assert.equal(requests.filter((r) => /\/products\/prod-1\/variants/.test(r.url)).length, 2)
+  subscription.unsubscribe()
 })
 
 test('getGoodsReceiptsByPurchaseOrder gọi GET đúng URL và trả mảng', async () => {
