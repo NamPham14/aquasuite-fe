@@ -289,7 +289,7 @@ export function PurchaseOrderDetailPage() {
             </div>
             <div className="text-slate-500 pt-1">Ngày lập đơn:</div>
             <div className="text-slate-700 font-medium">{po.orderDate}</div>
-            <div className="text-slate-500 pt-1">Ngày giao dự kiến:</div>
+            <div className="text-slate-500 pt-1">Ngày mong muốn nhận:</div>
             <div className="text-slate-700 font-medium">{po.expectedDate || 'Chưa ấn định'}</div>
           </div>
         </div>

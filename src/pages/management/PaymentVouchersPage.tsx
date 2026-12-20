@@ -1067,7 +1067,7 @@ export function PaymentVouchersPage() {
         <ManagementPanel
           headingId="pv-refund-heading"
           title="Khoản hoàn tiền khách hàng chờ xuất quỹ"
-          description="Các giao dịch hoàn tiền phát sinh từ Yêu cầu đổi/hủy đơn hàng (UC-11.8/11.9) hoặc đơn online bị từ chối chưa có phiếu chi hoạt động."
+          description="Các giao dịch hoàn tiền phát sinh từ Yêu cầu đổi/hủy đơn hàng hoặc đơn online bị từ chối chưa có phiếu chi hoạt động."
           refreshing={refundCandidatesQuery.isFetching && !refundCandidatesQuery.isLoading}
           busy={refundCandidatesQuery.isFetching}
           headerActions={

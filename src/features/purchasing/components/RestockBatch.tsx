@@ -181,7 +181,7 @@ export function RestockBatch({ items }: { items: CreatePurchaseOrderItemRequest[
                 <ChevronDown size={15} /> Ngày nhận & ghi chú {notes[id]?.expectedDate || notes[id]?.note ? <Check size={15} /> : null}
               </summary>
               <div className="mt-3 grid gap-3 text-xs sm:grid-cols-[1fr_3fr]">
-                <label>Dự kiến nhận<input className={field} type="date" value={notes[id]?.expectedDate ?? ''}
+                <label>Ngày mong muốn nhận<input className={field} type="date" value={notes[id]?.expectedDate ?? ''}
                   onChange={e => setNotes({ ...notes, [id]: { ...notes[id], expectedDate: e.target.value || undefined } })} /></label>
                 <label>Ghi chú đơn mua<input className={field} maxLength={1000} value={notes[id]?.note ?? ''}
                   onChange={e => setNotes({ ...notes, [id]: { ...notes[id], note: e.target.value } })} /></label>
